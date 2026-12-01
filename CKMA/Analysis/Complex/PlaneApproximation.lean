@@ -5,40 +5,45 @@ Authors: CKMA contributors
 -/
 module
 
-public import Mathlib.Analysis.Meromorphic.Basic
+public import CKMA.Analysis.Complex.PlaneApproximation.Picard
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.Analysis.Complex.Basic
 public import Mathlib.Topology.DiscreteSubset
+import Mathlib.Analysis.Convex.Topology
 import Mathlib.Analysis.Normed.Algebra.Spectrum
+import Mathlib.LinearAlgebra.Complex.FiniteDimensional
 import Mathlib.Topology.Algebra.InfiniteSum.TsumUniformlyOn
 import Mathlib.Topology.ContinuousMap.Units
 import TauCeti.Analysis.Complex.CanonicalProduct.ElementaryFactor
 import TauCeti.Analysis.Complex.InfiniteProd
 import TauCeti.Analysis.Complex.MittagLeffler
 import TauCeti.Analysis.Complex.Pompeiu.Discretization
+import TauCeti.Analysis.Complex.Runge.Approximation
+import TauCeti.Analysis.Normed.Module.FilledHull
 
 /-!
 # Plane approximation and prescribed analytic data
 
 Discrete subsets of plane sets, in the sense of Mathlib's `codiscreteWithin`, support the
-prescribed-singularity and prescribed-divisor theorems. Great Picard describes essential
-singularities.
+prescribed-singularity and prescribed-divisor theorems.
 Runge approximation permits specified poles in bounded complementary components;
 Mergelyan approximation permits compact sets with empty interior. Mittag–Leffler
 principal parts and positive zero divisors are realized by meromorphic and holomorphic
 functions, respectively.
 
-Sources: GAPS 40.29 and 40.60–40.64.
+Sources: GAPS 40.60–40.64.
 
 The Runge proof uses TauCeti's discretization of the Cauchy–Pompeiu formula. It adapts the
 closed-subalgebra argument of TauCeti's `Runge.SimpleFraction` to rational restrictions with
 the prescribed poles, using Mathlib's spectral lemmas about complementary components.
+For Mergelyan approximation on convex compact sets with nonempty interior, inward dilations
+reduce the problem to TauCeti's polynomial form of Runge's theorem. For the polynomial
+Runge theorem, see Gamelin, *Complex Analysis*, Chapter XIII, §1 (p. 344).
 
 ## Main definitions
 
 * `CKMA.IsLocallyFiniteIn`: relative local finiteness on compact subsets, equivalent on open sets
   to `Aᶜ ∈ codiscreteWithin Ω`.
-* `CKMA.HasEssentialSingularityAt`: isolated essential singularity.
 * `CKMA.MeetsBoundedComplementaryComponents`: pole set condition for Runge's theorem.
 * `CKMA.finitePrincipalPart`: polynomial in `(z - a)⁻¹`.
 
@@ -49,8 +54,8 @@ the prescribed poles, using Mathlib's spectral lemmas about complementary compon
 * `CKMA.IsLocallyFiniteIn.countable`: countability of a locally finite set in an open domain.
 * `CKMA.isLocallyFiniteIn_iff_compl_mem_codiscreteWithin`: the comparison with Mathlib's
   `codiscreteWithin` on open sets.
-* `CKMA.great_picard`: Great Picard theorem for essential singularities.
 * `CKMA.runge_approximation`: Runge's rational approximation theorem.
+* `CKMA.mergelyan_approximation_of_convex`: approximation on convex compact sets with interior.
 * `CKMA.mergelyan_approximation`: Mergelyan's polynomial approximation theorem.
 * `CKMA.exists_mittagLeffler`: Mittag–Leffler theorem on prescribed principal parts.
 * `CKMA.exists_holomorphic_prescribed_zeros`: Weierstrass theorem on prescribed zeros.
@@ -124,26 +129,6 @@ theorem IsLocallyFiniteIn.countable {A Ω : Set ℂ} (hA : IsLocallyFiniteIn A �
   exact (Set.countable_iUnion fun n ↦
     (hA _ ((isCompact_compactCovering Ω n).image continuous_subtype_val) (hKΩ n)).countable).mono
     hcover
-
-/-- An essential isolated singularity, with the function holomorphic on its punctured disk. -/
-@[expose]
-def HasEssentialSingularityAt (f : ℂ → ℂ) (a : ℂ) (R : ℝ) : Prop :=
-  0 < R ∧ DifferentiableOn ℂ f {z | 0 < ‖z - a‖ ∧ ‖z - a‖ < R} ∧ ¬ MeromorphicAt f a
-
-/-- An essential singularity: holomorphy on the punctured disk and no meromorphic germ. -/
-theorem hasEssentialSingularityAt_iff {f : ℂ → ℂ} {a : ℂ} {R : ℝ} :
-    HasEssentialSingularityAt f a R ↔
-      0 < R ∧ DifferentiableOn ℂ f {z | 0 < ‖z - a‖ ∧ ‖z - a‖ < R} ∧ ¬ MeromorphicAt f a :=
-  Iff.rfl
-
-/-- **40.29**, holomorphic Great Picard: all but at most one finite value have infinitely
-many preimages in every punctured neighborhood. Stated for holomorphic `f`; the meromorphic
-version with two exceptional values is not covered. -/
-theorem great_picard {f : ℂ → ℂ} {a : ℂ} {R : ℝ}
-    (hf : HasEssentialSingularityAt f a R) :
-    ∃ exceptional : ℂ, ∀ w : ℂ, w ≠ exceptional → ∀ r : ℝ, 0 < r → r < R →
-      {z : ℂ | 0 < ‖z - a‖ ∧ ‖z - a‖ < r ∧ f z = w}.Infinite := by
-  sorry
 
 /-- Prescribed finite poles meet every bounded complementary component; the polynomial part
 is allowed, which is the same as permitting a pole at infinity. -/
@@ -288,12 +273,78 @@ theorem runge_approximation {K U P : Set ℂ} (hK : IsCompact K) (hU : IsOpen U)
   exact ((target - g).norm_coe_le_norm ⟨z, hz⟩).trans_lt
     (by simpa only [dist_eq_norm] using hdist)
 
+/-- The polynomial form of Runge's theorem for a compact set with preconnected complement. -/
+private theorem polynomial_approximation_of_neighborhood {K U : Set ℂ} (hK : IsCompact K)
+    (hconn : IsPreconnected Kᶜ) (hU : IsOpen U) (hKU : K ⊆ U)
+    {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f U) {ε : ℝ} (hε : 0 < ε) :
+    ∃ p : ℂ[X], ∀ z ∈ K, ‖f z - p.eval z‖ < ε := by
+  have hne : Kᶜ.Nonempty := Set.nonempty_compl.mpr fun h ↦
+    NormedSpace.unbounded_univ ℝ ℂ (h ▸ hK.isBounded)
+  exact hK.isConnected_compl_iff_forall_differentiableOn_exists_polynomial_norm_sub_lt.mp
+    ⟨hne, hconn⟩ U hU hKU f hf ε hε
+
+/-- Mergelyan approximation on a convex compact set with nonempty interior. An inward homothety
+moves the compact set into its interior, where polynomial Runge approximation applies. -/
+theorem mergelyan_approximation_of_convex {K : Set ℂ} (hK : IsCompact K)
+    (hconv : Convex ℝ K) (hne : (interior K).Nonempty)
+    {f : ℂ → ℂ} (hc : ContinuousOn f K) (hf : DifferentiableOn ℂ f (interior K))
+    {ε : ℝ} (hε : 0 < ε) :
+    ∃ p : ℂ[X], ∀ z ∈ K, ‖f z - p.eval z‖ < ε := by
+  obtain ⟨a, ha⟩ := hne
+  have hfilled : TauCeti.filledHull K = K :=
+    ((TauCeti.filledHull_subset_closedConvexHull ⟨a, interior_subset ha⟩).trans
+      (closedConvexHull_min Set.Subset.rfl hconv hK.isClosed)).antisymm TauCeti.subset_filledHull
+  have hconn : IsPreconnected Kᶜ := by
+    rw [← hfilled]
+    exact (TauCeti.isConnected_compl_filledHull
+      (by simp [Complex.rank_real_complex]) hK.isBounded).isPreconnected
+  obtain ⟨δ, hδ, hclose⟩ := Metric.uniformContinuousOn_iff.mp
+    (hK.uniformContinuousOn_of_continuous hc) (ε / 2) (half_pos hε)
+  obtain ⟨R, hR, hbound⟩ := hK.isBounded.exists_pos_norm_lt
+  let t := min (1 / 2 : ℝ) (δ / (4 * R))
+  have ht : 0 < t := lt_min (by norm_num) (by positivity)
+  have ht1 : t ≤ 1 := (min_le_left _ _).trans (by norm_num)
+  let d : ℂ → ℂ := fun z ↦ z + (t : ℂ) * (a - z)
+  have hd : Differentiable ℂ d := by fun_prop
+  have hdin {z : ℂ} (hz : z ∈ K) : d z ∈ interior K := by
+    simpa only [d, Complex.real_smul] using hconv.add_smul_sub_mem_interior hz ha ⟨ht, ht1⟩
+  have hnear (z : ℂ) (hz : z ∈ K) : dist z (d z) < δ := by
+    have hnorm : ‖a - z‖ ≤ 2 * R :=
+      (norm_sub_le a z).trans (by linarith [hbound a (interior_subset ha), hbound z hz])
+    have heq : z - d z = -((t : ℂ) * (a - z)) := by simp [d]
+    rw [dist_eq_norm, heq, norm_neg, norm_mul, Complex.norm_real, Real.norm_of_nonneg ht.le]
+    calc
+      _ ≤ (δ / (4 * R)) * (2 * R) :=
+        mul_le_mul (min_le_right _ _) hnorm (norm_nonneg _) (by positivity)
+      _ = δ / 2 := by
+        field_simp
+        norm_num
+      _ < δ := half_lt_self hδ
+  let U := d ⁻¹' interior K
+  have hU : IsOpen U := isOpen_interior.preimage hd.continuous
+  obtain ⟨p, hp⟩ := polynomial_approximation_of_neighborhood hK hconn hU (fun _ hz ↦ hdin hz)
+    (hf.comp hd.differentiableOn (fun _ hz ↦ hz)) (half_pos hε)
+  refine ⟨p, fun z hz ↦ ?_⟩
+  calc
+    ‖f z - p.eval z‖ ≤ ‖f z - f (d z)‖ + ‖f (d z) - p.eval z‖ :=
+      norm_sub_le_norm_sub_add_norm_sub _ _ _
+    _ < ε / 2 + ε / 2 := add_lt_add
+      (by simpa only [dist_eq_norm] using
+        hclose z hz (d z) (interior_subset (hdin hz)) (hnear z hz))
+      (hp z hz)
+    _ = ε := add_halves ε
+
 /-- **40.62**: Mergelyan approximation, including compact sets with empty interior. -/
 theorem mergelyan_approximation {K : Set ℂ} (hK : IsCompact K)
     (hconn : IsPreconnected Kᶜ) {f : ℂ → ℂ} (hc : ContinuousOn f K)
     (hf : DifferentiableOn ℂ f (interior K)) {ε : ℝ} (hε : 0 < ε) :
     ∃ p : ℂ[X], ∀ z ∈ K, ‖f z - p.eval z‖ < ε := by
-  sorry
+  by_cases h : Convex ℝ K ∧ (interior K).Nonempty
+  · exact mergelyan_approximation_of_convex hK h.1 h.2 hc hf hε
+  · by_cases hU : ∃ U : Set ℂ, IsOpen U ∧ K ⊆ U ∧ DifferentiableOn ℂ f U
+    · obtain ⟨U, hU, hKU, hdiff⟩ := hU
+      exact polynomial_approximation_of_neighborhood hK hconn hU hKU hdiff hε
+    · sorry
 
 /-- A finite principal part centered at a point, polynomial in the reciprocal coordinate.
 A constant term is allowed; it is analytic at the center. -/

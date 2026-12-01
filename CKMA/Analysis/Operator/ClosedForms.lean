@@ -6,6 +6,9 @@ Authors: CKMA contributors
 module
 
 public import Mathlib.Analysis.InnerProductSpace.LinearPMap
+import Mathlib.Analysis.InnerProductSpace.Completion
+import TauCeti.Analysis.InnerProductSpace.LinearPMap.Constructions
+import TauCeti.Analysis.InnerProductSpace.LinearPMap.Inverse
 
 /-!
 # Closed semibounded forms and self-adjoint realizations
@@ -20,6 +23,12 @@ The representation theorem preserves the lower bound and gives uniqueness. The F
 extension is stated through existence and preservation of the lower bound; KLMN controls
 symmetric perturbations with relative form bound below one on the same domain.
 Sources: GAPS 22.19, 22.21, and 22.22.
+
+The first representation theorem and Friedrichs extension use the adjoint of the inclusion
+of the form Hilbert space. They use TauCeti's
+`ContinuousLinearMap.isSelfAdjoint_inverse_toPMap_top` and
+`LinearPMap.isSelfAdjoint_perturb_bounded` for the inverse of the solution operator and
+its scalar shift.
 
 ## Main definitions
 
@@ -44,7 +53,7 @@ noncomputable section
 
 namespace CKMA
 
-open Filter Topology
+open Filter Topology UniformSpace
 open scoped InnerProductSpace
 
 variable {𝕜 H : Type*} [RCLike 𝕜] [NormedAddCommGroup H] [InnerProductSpace 𝕜 H] [CompleteSpace H]
@@ -132,13 +141,294 @@ theorem isAssociatedFormOperator_iff {D : Submodule 𝕜 H} (q : DomainSesquilin
       ∀ x : A.domain, ∀ y : D, q y ⟨(x : H), h x.property⟩ = ⟪(y : H), A x⟫_𝕜 :=
   Iff.rfl
 
+omit [CompleteSpace H] in
+/-- Shift the form by `c + 1` times the ambient inner product. -/
+private def shiftedFormInner {D : Submodule 𝕜 H} (q : DomainSesquilinearForm D) (c : ℝ)
+    (x y : D) : 𝕜 :=
+  q x y + ((c + 1 : ℝ) : 𝕜) * ⟪(x : H), (y : H)⟫_𝕜
+
+omit [CompleteSpace H] in
+/-- The diagonal of the shifted form has real part equal to the form norm squared's radicand. -/
+private theorem re_shiftedFormInner_self {D : Submodule 𝕜 H}
+    (q : DomainSesquilinearForm D) (c : ℝ) (x : D) :
+    RCLike.re (shiftedFormInner q c x x) = RCLike.re (q x x) + (c + 1) * ‖(x : H)‖ ^ 2 := by
+  rw [shiftedFormInner, map_add, RCLike.re_ofReal_mul, inner_self_eq_norm_sq_to_K,
+    ← RCLike.ofReal_pow, RCLike.ofReal_re]
+
+omit [CompleteSpace H] in
+/-- The shifted form bounds the square of the ambient norm from below. -/
+private theorem norm_sq_le_re_shiftedFormInner {D : Submodule 𝕜 H}
+    {q : DomainSesquilinearForm D} {c : ℝ} {x : D}
+    (h : -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re (q x x)) :
+    ‖(x : H)‖ ^ 2 ≤ RCLike.re (shiftedFormInner q c x x) := by
+  rw [re_shiftedFormInner_self]
+  nlinarith only [h]
+
+omit [CompleteSpace H] in
+/-- A form domain equipped with its own norm in place of the norm induced from the ambient space. -/
+private def FormDomain (D : Submodule 𝕜 H) : Type _ := D
+
+omit [CompleteSpace H] in
+private instance {D : Submodule 𝕜 H} : AddCommGroup (FormDomain D) :=
+  inferInstanceAs (AddCommGroup D)
+
+omit [CompleteSpace H] in
+private instance {D : Submodule 𝕜 H} : Module 𝕜 (FormDomain D) :=
+  inferInstanceAs (Module 𝕜 D)
+
+omit [CompleteSpace H] in
+/-- The identity of the underlying linear spaces, forgetting the form norm. -/
+private def FormDomain.toSubmodule (D : Submodule 𝕜 H) : FormDomain D ≃ₗ[𝕜] D :=
+  LinearEquiv.refl 𝕜 D
+
+omit [CompleteSpace H] in
+/-- The shifted form is a positive definite inner product on the form domain. -/
+@[instance_reducible]
+private def shiftedFormCore {D : Submodule 𝕜 H} (q : DomainSesquilinearForm D) (c : ℝ)
+    (hsym : ∀ x y : D, q x y = star (q y x))
+    (hbound : ∀ x : D, -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re (q x x)) :
+    InnerProductSpace.Core 𝕜 (FormDomain D) where
+  inner x y := shiftedFormInner q c (FormDomain.toSubmodule D x) (FormDomain.toSubmodule D y)
+  conj_inner_symm x y := by
+    simp only [shiftedFormInner, map_add, map_mul, RCLike.conj_ofReal, inner_conj_symm]
+    exact congrArg (· + _) (hsym _ _).symm
+  re_inner_nonneg x := le_trans (sq_nonneg _) (norm_sq_le_re_shiftedFormInner (hbound _))
+  add_left x y z := by
+    simp only [shiftedFormInner, map_add, LinearMap.add_apply, Submodule.coe_add, inner_add_left,
+      mul_add]
+    abel
+  smul_left x y k := by
+    simp only [shiftedFormInner, map_smul, map_smulₛₗ, LinearMap.smul_apply, Submodule.coe_smul,
+      inner_smul_left, smul_eq_mul]
+    ring
+  definite x hx := by
+    apply (FormDomain.toSubmodule D).injective
+    rw [map_zero]
+    refine Subtype.ext (norm_eq_zero.mp ?_)
+    have h := norm_sq_le_re_shiftedFormInner (hbound (FormDomain.toSubmodule D x))
+    rw [hx, map_zero] at h
+    nlinarith only [h, sq_nonneg ‖(FormDomain.toSubmodule D x : H)‖]
+
+omit [CompleteSpace H] in
+/-- The shifted form norm dominates the ambient norm. -/
+private theorem norm_le_formGraphNorm {D : Submodule 𝕜 H} {q : DomainSesquilinearForm D}
+    {c : ℝ} {x : D} (h : -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re (q x x)) :
+    ‖(x : H)‖ ≤ formGraphNorm q c x := by
+  have h₁ := norm_sq_le_re_shiftedFormInner h
+  rw [re_shiftedFormInner_self] at h₁
+  exact (Real.sqrt_sq (norm_nonneg (x : H))).symm.le.trans (Real.sqrt_le_sqrt h₁)
+
+omit [CompleteSpace H] in
+/-- The norm of the shifted form Hilbert space agrees with the form graph norm. -/
+private theorem norm_shiftedFormCore {D : Submodule 𝕜 H} (q : DomainSesquilinearForm D) {c : ℝ}
+    (hsym : ∀ x y : D, q x y = star (q y x))
+    (hbound : ∀ x : D, -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re (q x x)) (x : FormDomain D) :
+    let : NormedAddCommGroup (FormDomain D) :=
+      (shiftedFormCore q c hsym hbound).toNormedAddCommGroup
+    ‖x‖ = formGraphNorm q c (FormDomain.toSubmodule D x) := by
+  let : NormedAddCommGroup (FormDomain D) := (shiftedFormCore q c hsym hbound).toNormedAddCommGroup
+  let e := FormDomain.toSubmodule D
+  calc
+    ‖x‖ = Real.sqrt (RCLike.re (shiftedFormInner q c (e x) (e x))) := rfl
+    _ = formGraphNorm q c (e x) := by rw [re_shiftedFormInner_self, formGraphNorm_def]
+
+omit [CompleteSpace H] in
+/-- Closedness makes the form domain with its shifted norm a complete space. -/
+private theorem completeSpace_shiftedFormCore {D : Submodule 𝕜 H} {q : DomainSesquilinearForm D}
+    {c : ℝ} (hq : IsClosedSemiboundedForm q c) :
+    let : NormedAddCommGroup (FormDomain D) :=
+      (shiftedFormCore q c hq.symm hq.lower_bound).toNormedAddCommGroup
+    CompleteSpace (FormDomain D) := by
+  let : NormedAddCommGroup (FormDomain D) :=
+    (shiftedFormCore q c hq.symm hq.lower_bound).toNormedAddCommGroup
+  let e := FormDomain.toSubmodule D
+  have hnorm (x : FormDomain D) : ‖x‖ = formGraphNorm q c (e x) :=
+    norm_shiftedFormCore q hq.symm hq.lower_bound x
+  apply Metric.complete_of_cauchySeq_tendsto
+  intro u hu
+  have hcauchy := Metric.cauchySeq_iff.mp hu
+  obtain ⟨x, hx⟩ := hq.isCompleteFormDomain (e ∘ u) fun ε hε ↦ by
+    obtain ⟨N, hN⟩ := hcauchy ε hε
+    refine ⟨N, fun m n hm hn ↦ ?_⟩
+    rw [Function.comp_apply, Function.comp_apply, ← map_sub, ← hnorm]
+    have hdist : dist (u m) (u n) = ‖u m - u n‖ := dist_eq_norm _ _
+    exact hdist ▸ hN m hm n hn
+  refine ⟨e.symm x, tendsto_iff_norm_sub_tendsto_zero.mpr ?_⟩
+  convert hx using 1
+  funext n
+  rw [Function.comp_apply, hnorm, map_sub, e.apply_symm_apply]
+
+/-- The inverse of `J ∘ J†`, shifted by the real scalar `b`, represents the inner product on
+the space continuously and densely embedded by the injective map `J`. -/
+private theorem exists_isSelfAdjoint_mem_graph_iff_shifted_inner {V : Type*}
+    [NormedAddCommGroup V] [InnerProductSpace 𝕜 V] [CompleteSpace V]
+    (J : V →L[𝕜] H) (hJ : DenseRange J) (hJi : Function.Injective J) (b : ℝ) :
+    ∃ A : H →ₗ.[𝕜] H, IsSelfAdjoint A ∧ ∀ x f : H, (x, f) ∈ A.graph ↔
+      ∃ u : V, J u = x ∧ ∀ v : V, ⟪v, u⟫_𝕜 = ⟪J v, f + (b : 𝕜) • x⟫_𝕜 := by
+  let R := J.comp J.adjoint
+  have hR : IsSelfAdjoint R := by
+    simp only [isSelfAdjoint_iff, ContinuousLinearMap.star_eq_adjoint, R,
+      ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.adjoint_adjoint]
+  have hJadj : Function.Injective J.adjoint := by
+    have hd : Dense (J.range : Set H) := hJ
+    rw [← ContinuousLinearMap.coe_coe, ← LinearMap.ker_eq_bot, ← J.orthogonal_range]
+    exact Submodule.topologicalClosure_eq_top_iff.mp
+      (Submodule.dense_iff_topologicalClosure_eq_top.mp hd)
+  have hRi : Function.Injective R := hJi.comp hJadj
+  let B := ((R : H →ₗ[𝕜] H).toPMap ⊤).inverse
+  let S : H →L[𝕜] H := (-(b : 𝕜)) • (1 : H →L[𝕜] H)
+  have hS : IsSelfAdjoint S := by
+    refine IsSelfAdjoint.smul (x := (1 : H →L[𝕜] H)) ?_ (IsSelfAdjoint.one _)
+    simp only [isSelfAdjoint_iff, star_neg, RCLike.star_def, RCLike.conj_ofReal]
+  -- TauCeti's inverse and bounded perturbation theorems give self-adjointness.
+  let A := S.toLinearMap +ᵥ B
+  refine ⟨A, LinearPMap.isSelfAdjoint_perturb_bounded
+    (R.isSelfAdjoint_inverse_toPMap_top hR hRi) hS, fun x f ↦ ?_⟩
+  have hgraph : (x, f) ∈ A.graph ↔ (x, f + (b : 𝕜) • x) ∈ B.graph := by
+    simp only [A, LinearPMap.mem_graph_iff, LinearPMap.vadd_apply, LinearPMap.vadd_domain,
+      ContinuousLinearMap.coe_coe, S, smul_apply, one_apply_eq_self]
+    refine exists_congr fun y ↦ and_congr_right fun hy ↦ ?_
+    rw [hy, neg_smul, neg_add_eq_iff_eq_add, add_comm]
+  rw [hgraph, R.mem_graph_inverse_toPMap_top_iff hRi]
+  refine ⟨fun h ↦ ⟨J.adjoint _, h, fun v ↦ J.adjoint_inner_right v _⟩, ?_⟩
+  rintro ⟨u, hu, hinner⟩
+  have hsol : J.adjoint (f + (b : 𝕜) • x) = u := ext_inner_left 𝕜 fun v ↦
+    (J.adjoint_inner_right v _).trans (hinner v).symm
+  exact (congrArg J hsol).trans hu
+
+/-- Inclusion of two self-adjoint operators already implies equality, since taking adjoints
+reverses the inclusion. -/
+private theorem eq_of_le_of_selfAdjoint {A B : H →ₗ.[𝕜] H}
+    (hA : IsSelfAdjoint A) (hB : IsSelfAdjoint B) (hAB : A ≤ B) : A = B := by
+  refine le_antisymm hAB ?_
+  have hformal : A.IsFormalAdjoint B := by
+    intro x y
+    obtain ⟨z, hz, heq⟩ := LinearPMap.exists_of_le hAB x
+    simpa only [← hz, ← heq] using hB.isFormalAdjoint z y
+  simpa only [LinearPMap.isSelfAdjoint_def.mp hA] using hformal.le_adjoint hA.dense_domain
+
+omit [CompleteSpace H] in
+/-- The inclusion of the form domain with the shifted inner product into the ambient space. -/
+private def shiftedFormInclusion {D : Submodule 𝕜 H} (q : DomainSesquilinearForm D) (c : ℝ)
+    (hsym : ∀ x y : D, q x y = star (q y x))
+    (hbound : ∀ x : D, -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re (q x x)) :
+    let : NormedAddCommGroup (FormDomain D) :=
+      (shiftedFormCore q c hsym hbound).toNormedAddCommGroup
+    FormDomain D →L[𝕜] H := by
+  let core := shiftedFormCore q c hsym hbound
+  letI : NormedAddCommGroup (FormDomain D) := core.toNormedAddCommGroup
+  letI : InnerProductSpace 𝕜 (FormDomain D) := InnerProductSpace.ofCore core.toCore
+  let e := FormDomain.toSubmodule D
+  refine (D.subtype.comp e.toLinearMap).mkContinuous 1 fun x ↦ ?_
+  rw [one_mul, LinearMap.comp_apply, norm_shiftedFormCore q hsym hbound x]
+  exact norm_le_formGraphNorm (hbound (e x))
+
+/-- The operator with graph consisting of all representatives of the form is uniquely
+associated to the form among self-adjoint operators. -/
+private theorem existsUnique_isAssociatedFormOperator_of_graph
+    {D : Submodule 𝕜 H} {q : DomainSesquilinearForm D} {c : ℝ} {A : H →ₗ.[𝕜] H}
+    (hA : IsSelfAdjoint A)
+    (hbound : ∀ x : D, -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re (q x x))
+    (hgraph : ∀ x f : H, (x, f) ∈ A.graph ↔
+      ∃ u : D, (u : H) = x ∧ ∀ v : D, q v u = ⟪(v : H), f⟫_𝕜) :
+    ∃! A : H →ₗ.[𝕜] H, IsSelfAdjoint A ∧ IsAssociatedFormOperator q A ∧
+      ∀ x : A.domain, -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re ⟪(x : H), A x⟫_𝕜 := by
+  have hsub : A.domain ≤ D := by
+    intro x hx
+    obtain ⟨u, hu, _⟩ := (hgraph _ _).mp (A.mem_graph ⟨x, hx⟩)
+    have hu' : (u : H) = x := hu
+    exact hu' ▸ u.2
+  have hform (x : A.domain) (y : D) :
+      q y ⟨(x : H), hsub x.2⟩ = ⟪(y : H), A x⟫_𝕜 := by
+    obtain ⟨u, hu, hf⟩ := (hgraph _ _).mp (A.mem_graph x)
+    rw [(Subtype.ext hu : u = ⟨(x : H), hsub x.2⟩)] at hf
+    exact hf y
+  refine ⟨A, ⟨hA, ⟨hsub, hform⟩, fun x ↦ ?_⟩, ?_⟩
+  · rw [← hform x ⟨(x : H), hsub x.2⟩]
+    exact hbound ⟨(x : H), hsub x.2⟩
+  · rintro B ⟨hB, ⟨hBsub, hBform⟩, _⟩
+    apply eq_of_le_of_selfAdjoint hB hA
+    apply LinearPMap.le_of_le_graph
+    intro p hp
+    obtain ⟨x, rfl⟩ := (LinearPMap.mem_graph_iff' B).mp hp
+    exact (hgraph _ _).mpr ⟨⟨x, hBsub x.2⟩, rfl, hBform x⟩
+
 /-- **22.19**, the first representation theorem, including uniqueness and the same lower bound. -/
 theorem existsUnique_isSelfAdjoint_isAssociatedFormOperator {D : Submodule 𝕜 H}
     (hD : Dense (D : Set H)) (q : DomainSesquilinearForm D) {c : ℝ}
     (hq : IsClosedSemiboundedForm q c) :
     ∃! A : H →ₗ.[𝕜] H, IsSelfAdjoint A ∧ IsAssociatedFormOperator q A ∧
       ∀ x : A.domain, -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re ⟪(x : H), A x⟫_𝕜 := by
-  sorry
+  let core := shiftedFormCore q c hq.symm hq.lower_bound
+  let : NormedAddCommGroup (FormDomain D) := core.toNormedAddCommGroup
+  let : InnerProductSpace 𝕜 (FormDomain D) := InnerProductSpace.ofCore core.toCore
+  let : CompleteSpace (FormDomain D) := completeSpace_shiftedFormCore hq
+  let e := FormDomain.toSubmodule D
+  let J := shiftedFormInclusion q c hq.symm hq.lower_bound
+  have hJ (x : FormDomain D) : J x = (e x : H) := rfl
+  have hJi : Function.Injective J := Subtype.val_injective.comp e.injective
+  have hJdense : DenseRange J := hD.mono fun x hx ↦ ⟨e.symm ⟨x, hx⟩, by rw [hJ, e.apply_symm_apply]⟩
+  obtain ⟨A, hA, hgraph⟩ := exists_isSelfAdjoint_mem_graph_iff_shifted_inner J hJdense hJi (c + 1)
+  refine existsUnique_isAssociatedFormOperator_of_graph hA hq.lower_bound
+    fun x f ↦ ?_
+  have hinner (v u : FormDomain D) :
+      ⟪v, u⟫_𝕜 = q (e v) (e u) + ((c + 1 : ℝ) : 𝕜) * ⟪J v, J u⟫_𝕜 := rfl
+  have hform (u v : FormDomain D) (hu : J u = x) :
+      (⟪v, u⟫_𝕜 = ⟪J v, f + ((c + 1 : ℝ) : 𝕜) • x⟫_𝕜) ↔
+        q (e v) (e u) = ⟪J v, f⟫_𝕜 := by
+    rw [hinner, hu, inner_add_right, inner_smul_right, add_left_inj]
+  rw [hgraph]
+  constructor
+  · rintro ⟨u, hu, hf⟩
+    refine ⟨e u, hu, fun v ↦ ?_⟩
+    have hv := (hform u (e.symm v) hu).mp (hf (e.symm v))
+    simpa only [hJ, e.apply_symm_apply] using hv
+  · rintro ⟨u, hu, hf⟩
+    have hu' : J (e.symm u) = x := by rw [hJ, e.apply_symm_apply, hu]
+    refine ⟨e.symm u, hu', fun v ↦ (hform _ _ hu').mpr ?_⟩
+    simpa only [hJ, e.apply_symm_apply] using hf (e v)
+
+omit [CompleteSpace H] in
+/-- The quadratic form of a partial operator, on the operator's domain. -/
+private def operatorSesquilinearForm (A : H →ₗ.[𝕜] H) : DomainSesquilinearForm A.domain where
+  toFun x := (innerₛₗ 𝕜 (x : H)).comp A.toFun
+  map_add' x y := by
+    ext z
+    simp only [LinearMap.comp_apply, innerₛₗ_apply_apply, Submodule.coe_add, inner_add_left,
+      LinearMap.add_apply]
+  map_smul' k x := by
+    ext z
+    simp only [LinearMap.comp_apply, innerₛₗ_apply_apply, Submodule.coe_smul, inner_smul_left,
+      LinearMap.smul_apply, smul_eq_mul]
+
+omit [CompleteSpace H] in
+/-- The ambient inclusion remains injective upon completion if the inner product with every
+vector of the dense uncompleted domain factors through the inclusion. -/
+private theorem injective_of_forall_inner_coe_eq {V : Type*}
+    [NormedAddCommGroup V] [InnerProductSpace 𝕜 V] (J : Completion V →L[𝕜] H) (B : V → H)
+    (h : ∀ u : V, ∀ v : Completion V, ⟪v, (u : Completion V)⟫_𝕜 = ⟪J v, B u⟫_𝕜) :
+    Function.Injective J := by
+  rw [← ContinuousLinearMap.coe_coe, ← LinearMap.ker_eq_bot, Submodule.eq_bot_iff]
+  intro v hv
+  have hv' : J v = 0 := hv
+  apply ext_inner_right 𝕜
+  intro u
+  induction u using Completion.induction_on with
+  | hp => exact isClosed_eq (by fun_prop) (by fun_prop)
+  | ih u => rw [h, hv', inner_zero_left, inner_zero_left]
+
+omit [CompleteSpace H] in
+/-- For a norm-decreasing inclusion, the graph identity yields the original lower bound. -/
+private theorem lower_bound_of_shifted_inner {V : Type*}
+    [NormedAddCommGroup V] [InnerProductSpace 𝕜 V] (J : V →L[𝕜] H)
+    (hJ : ∀ u : V, ‖J u‖ ≤ ‖u‖) {c : ℝ} {x f : H} {u : V} (hu : J u = x)
+    (h : ⟪u, u⟫_𝕜 = ⟪J u, f + ((c + 1 : ℝ) : 𝕜) • x⟫_𝕜) :
+    -c * ‖x‖ ^ 2 ≤ RCLike.re ⟪x, f⟫_𝕜 := by
+  have hdiag := congrArg RCLike.re h
+  rw [hu, inner_add_right, inner_smul_right, inner_self_eq_norm_sq, map_add, RCLike.re_ofReal_mul,
+    inner_self_eq_norm_sq] at hdiag
+  have hnorm : ‖x‖ ≤ ‖u‖ := hu ▸ hJ u
+  nlinarith only [hdiag, pow_le_pow_left₀ (norm_nonneg _) hnorm 2]
 
 /-- **22.21**, the existence and lower-bound clause of the Friedrichs extension: a densely
 defined symmetric operator with `⟪x, A x⟫ ≥ -c‖x‖²` has a self-adjoint extension with the same
@@ -148,7 +438,45 @@ theorem exists_semibounded_selfAdjoint_extension (A : H →ₗ.[𝕜] H)
     (hb : ∀ x : A.domain, -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re ⟪(x : H), A x⟫_𝕜) :
     ∃ F : H →ₗ.[𝕜] H, IsSelfAdjoint F ∧ A ≤ F ∧
       ∀ x : F.domain, -c * ‖(x : H)‖ ^ 2 ≤ RCLike.re ⟪(x : H), F x⟫_𝕜 := by
-  sorry
+  let D := A.domain
+  let q := operatorSesquilinearForm A
+  have hsym (x y : D) : q x y = star (q y x) := by
+    have h : ⟪(x : H), A y⟫_𝕜 = star ⟪(y : H), A x⟫_𝕜 := by
+      rw [RCLike.star_def, inner_conj_symm, hA x y]
+    exact h
+  let core := shiftedFormCore q c hsym hb
+  let : NormedAddCommGroup (FormDomain D) := core.toNormedAddCommGroup
+  let : InnerProductSpace 𝕜 (FormDomain D) := InnerProductSpace.ofCore core.toCore
+  let e := FormDomain.toSubmodule D
+  let j := shiftedFormInclusion q c hsym hb
+  let J := j.fromCompletion
+  have hJ (u : FormDomain D) : J (u : Completion (FormDomain D)) = (e u : H) :=
+    j.fromCompletion_apply_coe u
+  have hJdense : DenseRange J := hd.mono fun x hx ↦
+    ⟨(e.symm ⟨x, hx⟩ : FormDomain D), by rw [hJ, e.apply_symm_apply]⟩
+  have hpair (u : FormDomain D) (v : Completion (FormDomain D)) :
+      ⟪v, (u : Completion (FormDomain D))⟫_𝕜 =
+        ⟪J v, A (e u) + ((c + 1 : ℝ) : 𝕜) • (e u : H)⟫_𝕜 := by
+    induction v using Completion.induction_on with
+    | hp => exact isClosed_eq (by fun_prop) (by fun_prop)
+    | ih v =>
+      rw [Completion.inner_coe, hJ, inner_add_right, inner_smul_right]
+      rfl
+  have hJi := injective_of_forall_inner_coe_eq J _ hpair
+  have hJbound (u : Completion (FormDomain D)) : ‖J u‖ ≤ ‖u‖ := by
+    induction u using Completion.induction_on with
+    | hp => exact isClosed_le J.continuous.norm continuous_norm
+    | ih u =>
+      rw [hJ, Completion.norm_coe, norm_shiftedFormCore q hsym hb u]
+      exact norm_le_formGraphNorm (hb (e u))
+  obtain ⟨F, hF, hgraph⟩ := exists_isSelfAdjoint_mem_graph_iff_shifted_inner J hJdense hJi (c + 1)
+  refine ⟨F, hF, LinearPMap.le_of_le_graph ?_, fun x ↦ ?_⟩
+  · intro p hp
+    obtain ⟨x, rfl⟩ := (LinearPMap.mem_graph_iff' A).mp hp
+    refine (hgraph _ _).mpr ⟨(e.symm x : FormDomain D), by rw [hJ, e.apply_symm_apply], fun v ↦ ?_⟩
+    simpa only [e.apply_symm_apply] using hpair (e.symm x) v
+  · obtain ⟨u, hu, h⟩ := (hgraph _ _).mp (F.mem_graph x)
+    exact lower_bound_of_shifted_inner J hJbound hu (h u)
 
 omit [CompleteSpace H] in
 /-- Under the lower bound `q[x] ≥ -c‖x‖²`, the square of the form norm is the shifted quadratic

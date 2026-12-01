@@ -5,6 +5,7 @@ Authors: CKMA contributors
 -/
 module
 
+public import CKMA.Analysis.Fourier.InvariantMean.ClosedSubgroup
 public import Mathlib.MeasureTheory.Function.LpSpace.Basic
 public import TauCeti.GroupTheory.Amenable.LocallyCompact
 
@@ -188,11 +189,6 @@ theorem isHaarAmenable_of_compact [CompactSpace G]
       (Homeomorph.mulLeft g⁻¹).isClosedEmbedding.integral_map (μ := μ) (f : G → ℝ)
     simp only [Homeomorph.coe_mulLeft] at hmap
     rw [hL, hL, integral_congr_ae hh, ← hmap, map_mul_left_eq_self μ g⁻¹]
-
-/-- **28.58**: a closed subgroup of an amenable locally compact group is amenable. -/
-theorem amenable_of_isClosed [LocallyCompactSpace G] [TauCeti.Amenable G]
-    (H : Subgroup G) (hH : IsClosed (H : Set G)) : TauCeti.Amenable H := by
-  sorry
 
 end Group
 

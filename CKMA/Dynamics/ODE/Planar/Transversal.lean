@@ -170,6 +170,20 @@ theorem mem_segment_iff_lineParam {a b z : ℂ} (hab : a ≠ b) :
     exact ⟨lineParam a b z, hθ,
       by simpa using (eq_add_lineParam_of_transverseSide_eq_zero hab hside).symm⟩
 
+/-- The coordinate `(z - a) / (b - a)` maps a nondegenerate closed segment to the real
+unit interval. -/
+theorem mem_segment_iff_div_sub_mem_realIcc {a b z : ℂ} (hab : a ≠ b) :
+    z ∈ segment ℝ a b ↔ (z - a) / (b - a) ∈ Complex.ofReal '' Icc (0 : ℝ) 1 := by
+  have hn : ‖b - a‖ ^ 2 ≠ 0 := pow_ne_zero _ (norm_ne_zero_iff.mpr (sub_ne_zero.mpr hab.symm))
+  rw [mem_segment_iff_lineParam hab, transverseSide_eq_normSq_mul_im, mul_eq_zero,
+    or_iff_right hn, lineParam_def]
+  constructor
+  · rintro ⟨hi, hr⟩
+    exact ⟨_, hr, Complex.ext (by simp) (by simpa only [Complex.ofReal_im] using hi.symm)⟩
+  · rintro ⟨r, hr, heq⟩
+    rw [← heq, Complex.ofReal_im, Complex.ofReal_re]
+    exact ⟨rfl, hr⟩
+
 /-- A point of an open segment lies strictly between the endpoints in line coordinate. -/
 theorem lineParam_mem_Ioo_of_mem_openSegment {a b z : ℂ} (hab : a ≠ b)
     (hz : z ∈ openSegment ℝ a b) : lineParam a b z ∈ Ioo (0 : ℝ) 1 :=
@@ -446,6 +460,27 @@ private theorem exists_sign_of_hasDerivAt_pos {f : ℝ → ℝ} {t c : ℝ}
       · exact absurd hsame.2 (not_lt_of_ge (sub_nonpos.mpr hs.2.le))
       · exact hsame.1
     linarith
+
+/-- In the coordinate `(z - a) / (b - a)`, a transverse crossing comes from negative
+imaginary height and leaves toward positive imaginary height. -/
+theorem exists_im_sign_of_orbit_mem_segment {φ : Flow ℝ ℂ} {F : ℂ → ℂ}
+    (hgen : HasFlowGenerator φ F) {a b : ℂ} (htr : IsTransverseSegment F a b) {x : ℂ}
+    {t : ℝ} (ht : φ t x ∈ segment ℝ a b) :
+    ∃ δ > 0,
+      (∀ s ∈ Ioo t (t + δ), 0 < ((φ s x - a) / (b - a)).im) ∧
+      ∀ s ∈ Ioo (t - δ) t, ((φ s x - a) / (b - a)).im < 0 := by
+  have hzero := transverseSide_eq_zero_of_mem_segment ht
+  have hnorm : 0 < ‖b - a‖ ^ 2 :=
+    sq_pos_of_pos (norm_pos_iff.mpr (sub_ne_zero.mpr htr.ne.symm))
+  obtain ⟨δ, hδ, hpos, hneg⟩ := exists_sign_of_hasDerivAt_pos
+    (hasDerivAt_transverseSide hgen x t a b) (htr.pos _ ht)
+  refine ⟨δ, hδ, fun s hs ↦ ?_, fun s hs ↦ ?_⟩
+  · have h := hpos s hs
+    rw [hzero, transverseSide_eq_normSq_mul_im, mul_pos_iff_of_pos_left hnorm] at h
+    exact h
+  · have h := hneg s hs
+    rw [hzero, transverseSide_eq_normSq_mul_im] at h
+    exact ((mul_neg_iff.mp h).resolve_right fun hn ↦ hnorm.not_gt hn.1).2
 
 /-- Every regular point lies in the open part of a transverse segment. -/
 theorem exists_isTransverseSegment {F : ℂ → ℂ} (hF : Continuous F) {p : ℂ}

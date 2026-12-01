@@ -80,7 +80,12 @@ theorem floquet_real {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     ∃ (B : E →L[ℝ] E) (P : ℝ → E →L[ℝ] E), Function.Periodic P (2 * T) ∧
       ContDiff ℝ 1 P ∧ (∀ t, (P t).IsInvertible) ∧
       ∀ t, U t = P t * NormedSpace.exp (t • B) := by
-  sorry
+  have hmonodromy : U (2 * T) = U T ^ 2 := by
+    rw [two_mul, hU.add_period_eq_mul hA hperiod T, pow_two]
+  obtain ⟨L, hL⟩ := exists_normedSpace_exp_eq_sq_of_isInvertible
+    (hU.isInvertible_of_finiteDimensional hA T)
+  have hperiod' : Function.Periodic A (2 * T) := hperiod.nat_mul 2
+  exact hU.floquet_of_exp_eq hA hperiod' (mul_ne_zero two_ne_zero hT.ne') (hL.trans hmonodromy.symm)
 
 /-- A classical solution of `-(p u')' + q u = μ w u` on a set `I`: `u` is `C²` on `I`, and the
 equation holds at every interior point of `I`. -/

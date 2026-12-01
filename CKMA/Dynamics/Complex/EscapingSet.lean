@@ -5,9 +5,10 @@ Authors: CKMA contributors
 -/
 module
 
-public import Mathlib.Algebra.Polynomial.Eval.Defs
-public import Mathlib.Analysis.Calculus.FDeriv.Defs
-public import Mathlib.Analysis.Complex.Basic
+public import CKMA.Dynamics.Complex.EscapingSet.Basic
+
+import CKMA.Dynamics.Complex.EscapingSet.Growth
+import CKMA.Dynamics.Complex.EscapingSet.Unbounded
 
 /-!
 # Escaping sets of transcendental entire functions (46.58)
@@ -33,30 +34,18 @@ namespace CKMA
 
 open Filter Polynomial
 
-/-- The escaping set of a complex map, using divergence of the orbit norm. -/
-@[expose]
-def complexEscapingSet (f : ℂ → ℂ) : Set ℂ :=
-  {z | Tendsto (fun n : ℕ ↦ ‖(f^[n]) z‖) atTop atTop}
-
-/-- Membership in `complexEscapingSet`. -/
-theorem mem_complexEscapingSet_iff {f : ℂ → ℂ} {z : ℂ} :
-    z ∈ complexEscapingSet f ↔ Tendsto (fun n : ℕ ↦ ‖(f^[n]) z‖) atTop atTop := Iff.rfl
-
-/-- Transcendental entire functions are entire and are not polynomial functions. -/
-@[expose]
-def IsTranscendentalEntire (f : ℂ → ℂ) : Prop :=
-  Differentiable ℂ f ∧ ∀ p : ℂ[X], f ≠ fun z ↦ p.eval z
-
-/-- Unfolding of `IsTranscendentalEntire`. -/
-theorem isTranscendentalEntire_iff {f : ℂ → ℂ} :
-    IsTranscendentalEntire f ↔ Differentiable ℂ f ∧ ∀ p : ℂ[X], f ≠ fun z ↦ p.eval z := Iff.rfl
-
 /-- **46.58**, escaping-set clauses: nonemptiness and unbounded components of the closure.
 The equality of its boundary with the nonnormality Julia set remains a separate interface. -/
 theorem eremenko_escaping {f : ℂ → ℂ} (hf : IsTranscendentalEntire f) :
     (complexEscapingSet f).Nonempty ∧
       ∀ z ∈ closure (complexEscapingSet f),
         ¬ Bornology.IsBounded (connectedComponentIn (closure (complexEscapingSet f)) z) := by
-  sorry
+  obtain ⟨R, _, hR, hstep, hne⟩ := exists_fast_escaping_radii hf.1 hf.2
+  exact eremenko_escaping_of_fast_radii hf.1 hR hstep hne
+
+/-- A transcendental entire function has an escaping point. -/
+theorem complexEscapingSet_nonempty {f : ℂ → ℂ} (hf : IsTranscendentalEntire f) :
+    (complexEscapingSet f).Nonempty :=
+  (eremenko_escaping hf).1
 
 end CKMA

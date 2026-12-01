@@ -5,11 +5,14 @@ Authors: CKMA contributors
 -/
 module
 
+public import CKMA.Analysis.BanachSpace.Dvoretzky
+public import CKMA.Analysis.BanachSpace.Rosenthal
 public import CKMA.Analysis.FunctionalAnalysis.Basic
 public import CKMA.Analysis.InnerProductSpace.HilbertModel
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import TauCeti.Analysis.Normed.Module.RademacherSum.TypeCotype
 
+import CKMA.Analysis.BanachSpace.Kwapien
 import TauCeti.Analysis.Matrix.Grothendieck
 
 /-!
@@ -19,7 +22,7 @@ Rosenthal's theorem is expressed using weakly Cauchy subsequences and two-sided 
 coefficient estimates for the l1 basis. Rademacher type and cotype are TauCeti's `TauCeti.HasType`
 and `TauCeti.HasCotype` (the second moment of finite Rademacher sums against the `ℓᵖ` norm of the
 family) with some constant, uniform over all finite families. Hilbertizability concerns an
-equivalent Hilbert norm, rather than the parallelogram identity for the original norm.
+equivalent Hilbert norm on the same vector space.
 
 Dvoretzky's theorem uses scaled embeddings, and the real Grothendieck bound has a universal
 constant independent of every finite dimension. Dimension-zero cases are included. Rosenthal's
@@ -28,7 +31,9 @@ same finite-dimensional subspaces up to small perturbation.
 Sources: GAPS 17.21, 17.38, 17.39, and 17.57.
 The real Grothendieck inequality uses TauCeti's matrix inequality with constant `8` and TauCeti's
 entrywise bound `Matrix.abs_sum_sum_mul_inner_le_sum_sum_abs`.
-The forward Kwapień implication uses TauCeti's type and cotype transport API.
+The forward Kwapień implication uses TauCeti's type and cotype transport API. The reverse
+implication identifies the Banach space with the Hilbert space obtained by Gaussian comparison
+and finite-dimensional separation.
 
 ## Main definitions
 
@@ -63,27 +68,6 @@ open scoped BigOperators ENNReal NNReal
 universe u
 
 variable {E : Type u} [NormedAddCommGroup E] [NormedSpace ℝ E]
-
-/-- Equivalence to the standard l1 basis, expressed by two-sided finite coefficient estimates.
-Completeness then extends the coefficient map to the closed linear span. -/
-@[expose]
-def IsEquivalentToEllOneBasis (x : ℕ → E) : Prop :=
-  ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ (n : ℕ) (a : Fin n → ℝ),
-    c * (∑ i, |a i|) ≤ ‖∑ i, a i • x i.val‖ ∧
-      ‖∑ i, a i • x i.val‖ ≤ C * ∑ i, |a i|
-
-/-- Unfolding `IsEquivalentToEllOneBasis`. -/
-theorem isEquivalentToEllOneBasis_iff {x : ℕ → E} :
-    IsEquivalentToEllOneBasis x ↔ ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ (n : ℕ) (a : Fin n → ℝ),
-      c * (∑ i, |a i|) ≤ ‖∑ i, a i • x i.val‖ ∧ ‖∑ i, a i • x i.val‖ ≤ C * ∑ i, |a i| :=
-  Iff.rfl
-
-/-- **17.21**, Rosenthal's l1 theorem over real normed spaces. -/
-theorem exists_strictMono_isWeaklyCauchy_or_isEquivalentToEllOneBasis (x : ℕ → E)
-    (hx : Bornology.IsBounded (Set.range x)) :
-    ∃ r : ℕ → ℕ, StrictMono r ∧
-      (IsWeaklyCauchy ℝ (x ∘ r) ∨ IsEquivalentToEllOneBasis (x ∘ r)) := by
-  sorry
 
 /-- Rademacher type `p ∈ [1, 2]`: TauCeti's type inequality `R₂(y) ≤ C ‖y‖ₚ` with a single
 constant `C` uniform in all finite families. -/
@@ -132,16 +116,15 @@ theorem IsHilbertizable.hasRademacherType_two_and_cotype_two (h : IsHilbertizabl
 theorem isHilbertizable_iff_hasRademacherType_two_and_cotype_two [CompleteSpace E] :
     IsHilbertizable E ↔ HasRademacherType E 2 ∧ HasRademacherCotype E 2 := by
   refine ⟨IsHilbertizable.hasRademacherType_two_and_cotype_two, ?_⟩
-  sorry
-
-/-- **17.39**, Dvoretzky in a scaled embedding form equivalent to Banach–Mazur distortion
-at most `1+ε`. The lower bound `‖x‖ ≤ ‖T x‖` makes `T` injective. This also makes the
-dimension-zero case unambiguous. -/
-theorem exists_euclideanSpace_embedding_of_not_finiteDimensional (hE : ¬ FiniteDimensional ℝ E)
-    (n : ℕ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ T : EuclideanSpace ℝ (Fin n) →L[ℝ] E,
-      ∀ x, ‖x‖ ≤ ‖T x‖ ∧ ‖T x‖ ≤ (1 + ε) * ‖x‖ := by
-  sorry
+  rintro ⟨⟨_, _, C, hC⟩, ⟨_, D, hD⟩⟩
+  obtain ⟨H, hGroup, hInner, hComplete, ⟨e⟩⟩ :=
+    exists_hilbertSpace_of_hasType_two_hasCotype_two hC hD
+  let model : RealHilbertSpace.{u} :=
+    { carrier := H
+      normedAddCommGroup := hGroup
+      innerProductSpace := hInner
+      completeSpace := hComplete }
+  exact ⟨model, ⟨e⟩⟩
 
 /-- The scalar sign optimum in the real Grothendieck inequality. The set is nonempty even
 if one index type is empty. -/

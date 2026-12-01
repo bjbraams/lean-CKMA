@@ -407,35 +407,6 @@ private instance isProbabilityMeasure_sampleMeanLaws {Ω : Type*} [MeasurableSpa
   unfold sampleMeanLaws
   infer_instance
 
-/-- Logarithmic rate of a probability bounded by an exponential. -/
-private lemma logProbabilityRate_le_of_exp_bound {P : Measure ℝ} [IsProbabilityMeasure P]
-    {s : Set ℝ} {n : ℕ} {b : ℝ}
-    (hb : P.real s ≤ Real.exp ((n + 1 : ℝ) * b)) :
-    (((n + 1 : ℝ)⁻¹ : ℝ) : EReal) * ENNReal.log (P s) ≤ (b : EReal) := by
-  by_cases h0 : P s = 0
-  · simp [h0, ENNReal.log_zero, EReal.coe_mul_bot_of_pos
-      (inv_pos.mpr (by positivity : (0 : ℝ) < (n + 1 : ℝ)))]
-  · have hfin : P s ≠ ⊤ := measure_ne_top P s
-    have hpos : 0 < P.real s := by
-      rw [measureReal_def]
-      exact ENNReal.toReal_pos h0 hfin
-    have hle1 : P.real s ≤ 1 := by
-      rw [measureReal_def]
-      refine ENNReal.toReal_le_of_le_ofReal zero_le_one ?_
-      calc
-        P s ≤ P Set.univ := measure_mono (subset_univ s)
-        _ = 1 := measure_univ
-        _ = ENNReal.ofReal 1 := ENNReal.ofReal_one.symm
-    have hlog : Real.log (P.real s) ≤ (n + 1) * b := by
-      by_cases hb0 : 0 ≤ b
-      · exact (Real.log_nonpos hpos.le hle1).trans (mul_nonneg (by positivity) hb0)
-      · have hlogle := (Real.log_le_log_iff hpos (Real.exp_pos _)).2 hb
-        simpa [Real.log_exp] using hlogle
-    rw [measureReal_def] at hlog
-    rw [ENNReal.log_pos_real h0 hfin, ← EReal.coe_mul]
-    exact EReal.coe_le_coe_iff.mpr
-      ((inv_mul_le_iff₀ (by positivity : (0 : ℝ) < (n + 1 : ℝ))).mpr hlog)
-
 /-- Logarithmic probability rates are nonpositive. -/
 private lemma logProbabilityRate_le_zero {P : ℕ → Measure ℝ}
     [∀ n, IsProbabilityMeasure (P n)] (s : Set ℝ) (n : ℕ) :

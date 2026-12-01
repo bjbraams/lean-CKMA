@@ -10,12 +10,19 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.Calculus.Deriv.Basic
 public import Mathlib.Algebra.Polynomial.Derivative
 
+import CKMA.Analysis.Complex.PlaneApproximation.Picard
+import Mathlib.Analysis.Complex.AbsMax
+import Mathlib.Analysis.Complex.OpenMapping
 import Mathlib.Analysis.Complex.Polynomial.Basic
 import Mathlib.Analysis.Complex.Liouville
+import Mathlib.Analysis.LocallyConvex.WithSeminorms
 import Mathlib.Analysis.Normed.Module.FiniteDimension
 import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.Order.Filter.AtTopBot.Tendsto
 import Mathlib.Topology.UniformSpace.UniformApproximation
+import TauCeti.Analysis.Complex.PlaneSeparation.Basic
+import TauCeti.Analysis.Normed.Module.FilledHull
+import TauCeti.Topology.ConnectedComponents
 
 /-!
 # Polynomial Julia sets and escape rates (46)
@@ -838,11 +845,219 @@ theorem closure_repellingComplexPeriodicPoints_subset {p : ℂ[X]} (hp : 2 ≤ p
     (B / (r / 2))).exists
   exact hk.not_ge (hbound k)
 
+section BackwardOrbit
+
+open Complex Filter Function Metric Polynomial Set Topology
+
+/-- A nonconstant complex polynomial is an open map. -/
+private theorem isOpenMap_eval_of_natDegree_pos {p : ℂ[X]} (hp : 0 < p.natDegree) :
+    IsOpenMap (fun z ↦ p.eval z) := by
+  have ha : AnalyticOnNhd ℂ (fun z ↦ p.eval z) univ := fun z _ ↦ p.differentiable.analyticAt z
+  refine ha.is_constant_or_isOpenMap.resolve_left ?_
+  rintro ⟨c, hc⟩
+  have h : p = C c := Polynomial.funext fun z ↦ by simpa only [eval_C] using hc z
+  rw [h, natDegree_C] at hp
+  exact (lt_irrefl _ hp)
+
+/-- The polynomial Julia set is completely invariant. -/
+theorem eval_mem_polynomialJuliaSet_iff {p : ℂ[X]} (hp : 0 < p.natDegree) (z : ℂ) :
+    p.eval z ∈ polynomialJuliaSet p ↔ z ∈ polynomialJuliaSet p := by
+  let f : ℂ → ℂ := fun z ↦ p.eval z
+  let K := polynomialFilledJuliaSet p
+  have h : f ⁻¹' K = K := Set.ext fun z ↦ eval_mem_polynomialFilledJuliaSet_iff p z
+  change z ∈ f ⁻¹' frontier K ↔ z ∈ frontier K
+  rw [(isOpenMap_eval_of_natDegree_pos hp).preimage_frontier_eq_frontier_preimage
+    p.continuous, h]
+
+/-- Every Julia point has a first preimage different from itself. A point with a
+singleton backward orbit would be a superattracting fixed point. -/
+private theorem exists_ne_eval_eq_of_mem_polynomialJuliaSet {p : ℂ[X]} (hp : 2 ≤ p.natDegree)
+    {w : ℂ} (hw : w ∈ polynomialJuliaSet p) : ∃ a : ℂ, a ≠ w ∧ p.eval a = w := by
+  by_contra! h
+  let q := p - C w
+  have hdeg : q.natDegree = p.natDegree := Polynomial.natDegree_sub_C
+  have hq : q ≠ 0 := by
+    intro he
+    rw [he, natDegree_zero] at hdeg
+    omega
+  have H (a : ℂ) (ha : a ∈ q.roots) : a = w := by
+    by_contra hn
+    apply h a hn
+    have hz := (mem_roots hq).1 ha
+    simpa only [q, IsRoot, eval_sub, eval_C, sub_eq_zero] using hz
+  have hroot := Multiset.eq_replicate_card.2 H
+  have hs : q.Splits := IsAlgClosed.splits q
+  have hform : q = C q.leadingCoeff * (X - C w) ^ q.natDegree := by
+    conv_lhs => rw [hs.eq_prod_roots]
+    rw [hroot, Multiset.map_replicate, Multiset.prod_replicate, hs.natDegree_eq_card_roots]
+  have hqev (z : ℂ) : q.eval z = q.leadingCoeff * (z - w) ^ q.natDegree := by
+    rw [show q.eval z = (C q.leadingCoeff * (X - C w) ^ q.natDegree).eval z from congrArg
+      (Polynomial.eval z) hform]
+    simp
+  have hfev (z : ℂ) : p.eval z = q.leadingCoeff * (z - w) ^ q.natDegree + w := by
+    have he := hqev z
+    simp only [q, eval_sub, eval_C] at he
+    linear_combination he
+  have hfix : p.eval w = w := by
+    rw [hfev, sub_self, zero_pow (by omega : q.natDegree ≠ 0), mul_zero, zero_add]
+  have hh := ((((hasDerivAt_id w).sub_const w).fun_pow q.natDegree).const_mul
+    q.leadingCoeff).add_const w
+  have hder : deriv (fun z ↦ p.eval z) w = 0 := by
+    have hh' : HasDerivAt (fun z ↦ q.leadingCoeff * (z - w) ^ q.natDegree + w) 0 w := by
+      simpa only [id_eq, sub_self, zero_pow (by omega : q.natDegree - 1 ≠ 0),
+        mul_zero, zero_mul] using hh
+    rw [funext hfev, hh'.deriv]
+  exact (attractingPeriodicPoint_notMem_polynomialJuliaSet (n := 1) (by decide)
+    (by simpa using hfix) (by simp [hder])) hw
+
+private theorem iterate_eval_mem_polynomialJuliaSet_iff {p : ℂ[X]} (hp : 0 < p.natDegree)
+    (n : ℕ) (z : ℂ) : ((fun w ↦ p.eval w)^[n]) z ∈ polynomialJuliaSet p ↔
+      z ∈ polynomialJuliaSet p := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      rw [iterate_succ_apply', eval_mem_polynomialJuliaSet_iff hp, ih]
+
+/-- Boundedness at the center and omission of two common values bound all polynomial
+iterates on a smaller neighborhood. -/
+private theorem exists_ball_subset_filledJulia_of_omitted_iterates {p : ℂ[X]} {z : ℂ}
+    (hz : z ∈ polynomialFilledJuliaSet p) {R : ℝ} (hR : 0 < R) {a b : ℂ}
+    (hab : a ≠ b)
+    (homit : ∀ n : ℕ, ∀ x ∈ ball z R,
+      ((fun w ↦ p.eval w)^[n]) x ≠ a ∧ ((fun w ↦ p.eval w)^[n]) x ≠ b) :
+    ∃ δ > 0, ball z δ ⊆ polynomialFilledJuliaSet p := by
+  let f : ℂ → ℂ := fun w ↦ p.eval w
+  obtain ⟨C, hC⟩ := (hasBoundedOrbit_iff_exists_norm_le f z).1
+    (mem_polynomialFilledJuliaSet_iff.1 hz)
+  have hba := sub_ne_zero.mpr hab.symm
+  have hba' : 0 < ‖b - a‖ := norm_pos_iff.2 hba
+  let B := max 1 ((C + ‖a‖) / ‖b - a‖)
+  obtain ⟨δ, hδ, hBound⟩ := exists_radius_norm_le_of_omits_zero_one (half_pos hR)
+    (le_max_left 1 ((C + ‖a‖) / ‖b - a‖))
+  let F (n : ℕ) (u : ℂ) := ((f^[n]) (z + u) - a) / (b - a)
+  have hF (n : ℕ) : Differentiable ℂ (F n) :=
+    (((p.differentiable.iterate n).comp (by fun_prop)).sub_const a).div_const _
+  have hom (u : ℂ) (hu : u ∈ closedBall (0 : ℂ) (R / 2)) : z + u ∈ ball z R := by
+    rw [mem_ball, dist_eq_norm, add_sub_cancel_left]
+    exact (mem_closedBall_zero_iff.1 hu).trans_lt (half_lt_self hR)
+  have ha (n : ℕ) (u : ℂ) (hu : u ∈ closedBall (0 : ℂ) (R / 2)) : F n u ≠ 0 :=
+    div_ne_zero (fun h ↦ (homit n _ (hom u hu)).1 (sub_eq_zero.1 h)) hba
+  have hb (n : ℕ) (u : ℂ) (hu : u ∈ closedBall (0 : ℂ) (R / 2)) : F n u ≠ 1 := by
+    intro he
+    have H := (div_eq_one_iff_eq hba).1 he
+    exact (homit n _ (hom u hu)).2 (by linear_combination H)
+  have h0 (n : ℕ) : ‖F n 0‖ ≤ B := by
+    simp only [F, add_zero, norm_div]
+    exact (div_le_div_of_nonneg_right ((norm_sub_le _ _).trans
+      (add_le_add_left (hC n) ‖a‖)) hba'.le).trans (le_max_right _ _)
+  refine ⟨δ, hδ, fun u hu ↦ mem_polynomialFilledJuliaSet_iff.2
+    ((hasBoundedOrbit_iff_exists_norm_le f u).2 ⟨(B + 1) * ‖b - a‖ + ‖a‖, fun n ↦ ?_⟩)⟩
+  have huv : u - z ∈ closedBall (0 : ℂ) δ := mem_closedBall_zero_iff.2
+    (by exact (mem_ball.1 hu).le.trans_eq' (dist_eq_norm u z))
+  have H := hBound (fun v _ ↦ (hF n).analyticAt v) (ha n) (hb n) (h0 n) _ huv
+  simp only [F, show z + (u - z) = u by ring, norm_div, div_le_iff₀ hba'] at H
+  exact (sub_le_iff_le_add.1 ((norm_sub_norm_le ((f^[n]) u) a).trans H))
+
+/-- The backward orbit of any polynomial Julia point is dense in the Julia set. -/
+theorem closure_backwardOrbit_eq_polynomialJuliaSet {p : ℂ[X]} (hp : 2 ≤ p.natDegree) {w : ℂ}
+    (hw : w ∈ polynomialJuliaSet p) :
+    closure {z : ℂ | ∃ n : ℕ, ((fun u ↦ p.eval u)^[n]) z = w} = polynomialJuliaSet p := by
+  let f : ℂ → ℂ := fun z ↦ p.eval z
+  let O := {z : ℂ | ∃ n : ℕ, (f^[n]) z = w}
+  have hO : O ⊆ polynomialJuliaSet p := by
+    rintro z ⟨n, hn⟩
+    exact (iterate_eval_mem_polynomialJuliaSet_iff (by omega : 0 < p.natDegree) n z).1 (hn ▸ hw)
+  refine le_antisymm (closure_minimal hO isClosed_frontier) ?_
+  intro z hz
+  refine mem_closure_iff.2 fun U hU hUz ↦ ?_
+  by_contra hNo
+  obtain ⟨a, ha, he⟩ := exists_ne_eval_eq_of_mem_polynomialJuliaSet hp hw
+  obtain ⟨R, hR, hRU⟩ := Metric.isOpen_iff.1 hU z hUz
+  have hclosed := (isCompact_polynomialFilledJuliaSet hp).isClosed
+  have h₀ : z ∈ polynomialFilledJuliaSet p := hclosed.closure_eq ▸ hz.1
+  have hom (n : ℕ) (x : ℂ) (hx : x ∈ ball z R) : (f^[n]) x ≠ a ∧ (f^[n]) x ≠ w := by
+    refine ⟨fun h ↦ hNo ⟨x, hRU hx, ?_⟩, fun h ↦ hNo ⟨x, hRU hx, ⟨n, h⟩⟩⟩
+    exact ⟨n + 1, by rw [iterate_succ_apply', h]; exact he⟩
+  obtain ⟨δ, hδ, hδK⟩ := exists_ball_subset_filledJulia_of_omitted_iterates h₀ hR ha hom
+  exact hz.2 ((isOpen_ball.subset_interior_iff.2 hδK) (mem_ball_self hδ))
+
+end BackwardOrbit
+
 /-- **46.6**, polynomial scope: repelling periodic points are dense in the polynomial Julia set. -/
 theorem closure_repellingComplexPeriodicPoints {p : ℂ[X]} (hp : 2 ≤ p.natDegree) :
     closure (repellingComplexPeriodicPoints (fun z ↦ p.eval z)) = polynomialJuliaSet p := by
   refine Subset.antisymm (closure_repellingComplexPeriodicPoints_subset hp) ?_
   sorry
+
+section Connectedness
+
+open Bornology Complex Filter Function Metric Polynomial Set Topology
+
+/-- The complement of a polynomial filled Julia set is connected. A bounded complementary
+component would have all its iterates bounded by the maximum principle. -/
+theorem isConnected_compl_polynomialFilledJuliaSet {p : ℂ[X]} (hp : 2 ≤ p.natDegree) :
+    IsConnected (polynomialFilledJuliaSet p)ᶜ := by
+  let K := polynomialFilledJuliaSet p
+  let f : ℂ → ℂ := fun z ↦ p.eval z
+  have hK := isCompact_polynomialFilledJuliaSet hp
+  have hKd : TauCeti.filledHull K = K := by
+    refine Subset.antisymm (fun z hz ↦ ?_) TauCeti.subset_filledHull
+    by_contra hn
+    let U := connectedComponentIn Kᶜ z
+    have hu : IsBounded U := TauCeti.mem_filledHull_iff.1 hz
+    obtain ⟨C, hC⟩ := hK.isBounded.exists_norm_le
+    have hfr : frontier U ⊆ K := by
+      simpa only [compl_compl] using
+        TauCeti.frontier_connectedComponentIn_subset_compl hK.isClosed.isOpen_compl z
+    have hstep (w : ℂ) (hw : w ∈ K) (n : ℕ) : (f^[n]) w ∈ K := by
+      induction n with
+      | zero => exact hw
+      | succ n ih =>
+          rw [iterate_succ_apply']
+          exact (eval_mem_polynomialFilledJuliaSet_iff p _).2 ih
+    have he (n : ℕ) : ‖(f^[n]) z‖ ≤ C := Complex.norm_le_of_forall_mem_frontier_norm_le hu
+      (p.differentiable.iterate n).diffContOnCl
+      (fun w hw ↦ hC _ (hstep w (hfr hw) n)) (subset_closure (mem_connectedComponentIn hn))
+    exact hn (mem_polynomialFilledJuliaSet_iff.2
+      ((hasBoundedOrbit_iff_exists_norm_le f z).2 ⟨C, he⟩))
+  change IsConnected Kᶜ
+  rw [← hKd]
+  exact TauCeti.isConnected_compl_filledHull
+    (by rw [← Module.finrank_eq_rank, Complex.finrank_real_complex]; norm_num) hK.isBounded
+
+/-- A polynomial Julia set is connected exactly when its filled Julia set is connected. -/
+theorem isConnected_polynomialJuliaSet_iff {p : ℂ[X]} (hp : 2 ≤ p.natDegree) :
+    IsConnected (polynomialJuliaSet p) ↔ IsConnected (polynomialFilledJuliaSet p) := by
+  let K := polynomialFilledJuliaSet p
+  have hK := isCompact_polynomialFilledJuliaSet hp
+  have hn := polynomialFilledJuliaSet_nonempty hp
+  change IsConnected (frontier K) ↔ IsConnected K
+  constructor
+  · intro h
+    refine ⟨hn, ?_⟩
+    rw [← compl_compl K]
+    exact TauCeti.isPreconnected_compl_of_isPreconnected_frontier hK.isClosed.isOpen_compl
+      (by simpa only [frontier_compl] using h.2)
+  · intro h
+    obtain ⟨y, hy⟩ := (isConnected_compl_polynomialFilledJuliaSet hp).1
+    have hne : (frontier K).Nonempty :=
+      nonempty_frontier_iff.2 ⟨hn, fun he ↦ hy (by change y ∈ K; rw [he]; exact mem_univ _)⟩
+    refine ⟨hne, ?_⟩
+    have he : K ∩ closure Kᶜ = frontier K := by
+      rw [frontier_eq_closure_inter_closure, hK.isClosed.closure_eq]
+    rw [← he]
+    by_contra hd
+    have hD := TauCeti.not_isPreconnected_compl_union_of_not_isPreconnected_inter hK.isClosed
+      isClosed_closure h.2 (isConnected_compl_polynomialFilledJuliaSet hp).2.closure
+      (hK.isBounded.subset inter_subset_left) hd
+    have hUnion : K ∪ closure Kᶜ = univ := eq_univ_of_forall fun x ↦
+      (em (x ∈ K)).imp id (fun hn ↦ subset_closure hn)
+    apply hD
+    change IsPreconnected (K ∪ closure Kᶜ)ᶜ
+    rw [hUnion, compl_univ]
+    exact isPreconnected_empty
+
+end Connectedness
 
 /-- **46.29**: polynomial connectedness is equivalent to boundedness of every finite critical orbit.
   -/
@@ -850,6 +1065,7 @@ theorem isConnected_polynomialFilledJuliaSet_iff {p : ℂ[X]} (hp : 2 ≤ p.natD
     (IsConnected (polynomialFilledJuliaSet p) ↔
       ∀ z : ℂ, p.derivative.eval z = 0 → z ∈ polynomialFilledJuliaSet p) ∧
     (IsConnected (polynomialJuliaSet p) ↔ IsConnected (polynomialFilledJuliaSet p)) := by
+  refine ⟨?_, isConnected_polynomialJuliaSet_iff hp⟩
   sorry
 
 end CKMA

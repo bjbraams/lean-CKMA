@@ -10,6 +10,8 @@ public import Mathlib.MeasureTheory.Function.L2Space
 public import TauCeti.Analysis.Sobolev.WeakDeriv.Basic
 public import Mathlib.Analysis.Normed.Lp.MeasurableSpace
 
+import Mathlib.Analysis.SpecialFunctions.Sqrt
+
 /-!
 # Leray–Hopf existence and two-dimensional uniqueness
 
@@ -43,8 +45,8 @@ noncomputable section
 
 namespace CKMA
 
-open MeasureTheory
-open scoped NNReal ENNReal InnerProductSpace
+open MeasureTheory Filter Set
+open scoped NNReal ENNReal InnerProductSpace Topology
 
 /-- Square-integrable velocity fields with their actual Hilbert-space structure. -/
 abbrev VelocityLTwo (d : ℕ) :=
@@ -82,6 +84,36 @@ theorem isWeaklyContinuousVelocity_iff {d : ℕ} {u : ℝ≥0 → VelocityLTwo d
 theorem isWeaklyContinuousVelocity_of_continuous {d : ℕ} {u : ℝ≥0 → VelocityLTwo d}
     (hu : Continuous u) : IsWeaklyContinuousVelocity u :=
   fun _ ↦ hu.inner continuous_const
+
+section IsWeaklyContinuousVelocity
+
+variable {d : ℕ} {u : ℝ≥0 → VelocityLTwo d}
+
+/-- Weak continuity, together with the local kinetic-energy bound at a time, implies strong
+continuity along the set of times for which the bound holds. -/
+theorem IsWeaklyContinuousVelocity.continuousWithinAt_of_eventually_norm_le
+    (h : IsWeaklyContinuousVelocity u) {t₀ : ℝ≥0} {s : Set ℝ≥0}
+    (hn : ∀ᶠ t in 𝓝[s] t₀, ‖u t‖ ≤ ‖u t₀‖) : ContinuousWithinAt u s t₀ := by
+  have hw : Tendsto (fun t ↦ ⟪u t, u t₀⟫_ℝ) (𝓝[s] t₀) (𝓝 (‖u t₀‖ ^ 2)) := by
+    simpa only [ContinuousWithinAt, real_inner_self_eq_norm_sq] using
+      (h (u t₀)).continuousWithinAt (x := t₀) (s := s)
+  have he : Tendsto (fun t ↦ 2 * (‖u t₀‖ ^ 2 - ⟪u t, u t₀⟫_ℝ)) (𝓝[s] t₀) (𝓝 0) := by
+    have hh := (tendsto_const_nhds (x := (2 : ℝ))).mul ((tendsto_const_nhds (x := ‖u t₀‖ ^ 2)).sub hw)
+    simpa only [sub_self, mul_zero] using hh
+  have hSq : Tendsto (fun t ↦ ‖u t - u t₀‖ ^ 2) (𝓝[s] t₀) (𝓝 0) := by
+    refine squeeze_zero' (.of_forall fun _ ↦ sq_nonneg _) (hn.mono fun t ht ↦ ?_) he
+    rw [norm_sub_sq_real]
+    have hn' := pow_le_pow_left₀ (norm_nonneg _) ht 2
+    linarith
+  have hNorm : Tendsto (fun t ↦ ‖u t - u t₀‖) (𝓝[s] t₀) (𝓝 0) := by
+    have hh := (Real.continuous_sqrt.tendsto 0).comp hSq
+    have hF : (fun t : ℝ≥0 ↦ Real.sqrt (‖u t - u t₀‖ ^ 2)) = fun t ↦ ‖u t - u t₀‖ :=
+      funext fun _ ↦ Real.sqrt_sq (norm_nonneg _)
+    change Tendsto (fun t ↦ Real.sqrt (‖u t - u t₀‖ ^ 2)) (𝓝[s] t₀) (𝓝 (Real.sqrt 0)) at hh
+    rwa [Real.sqrt_zero, hF] at hh
+  exact tendsto_iff_norm_sub_tendsto_zero.mpr hNorm
+
+end IsWeaklyContinuousVelocity
 
 /-- The unforced viscous weak momentum equation, tested against divergence-free smooth
 spacetime fields. Two spatial integrations by parts put the viscosity on the test field.
@@ -208,7 +240,70 @@ theorem IsLerayHopfSolution.norm_le (h : IsLerayHopfSolution ν u₀ u G) (hν :
   have h2 : ‖u t‖ ^ 2 ≤ ‖u₀‖ ^ 2 := by nlinarith [mul_nonneg hν hD]
   exact (sq_le_sq₀ (norm_nonneg _) (norm_nonneg _)).mp h2
 
+/-- The Leray–Hopf initial value is attained in the strong L² topology. -/
+theorem IsLerayHopfSolution.continuousAt_zero (h : IsLerayHopfSolution ν u₀ u G) (hν : 0 ≤ ν) :
+    ContinuousAt u 0 := by
+  rw [← continuousWithinAt_univ]
+  apply h.isWeaklyContinuousVelocity.continuousWithinAt_of_eventually_norm_le
+  rw [h.apply_zero]
+  exact .of_forall (h.norm_le hν)
+
+/-- With nonnegative viscosity, a Leray–Hopf velocity is strongly continuous from the right
+at almost every positive time. -/
+theorem IsLerayHopfSolution.ae_continuousWithinAt_Ici
+    (h : IsLerayHopfSolution ν u₀ u G) (hν : 0 ≤ ν) :
+    ∀ᵐ s ∂volume.restrict (Ioi (0 : ℝ)), ContinuousWithinAt u (Ici s.toNNReal) s.toNNReal := by
+  obtain ⟨_, hw, _, _, _, _, _, _, _, hE⟩ := isLerayHopfSolution_iff.mp h
+  filter_upwards [hE] with s hs
+  apply hw.continuousWithinAt_of_eventually_norm_le
+  filter_upwards [self_mem_nhdsWithin (a := s.toNNReal) (s := Ici s.toNNReal)] with t ht
+  have hst : s ≤ (t : ℝ) := (Real.le_coe_toNNReal s).trans (NNReal.coe_le_coe.mpr ht)
+  have hd : 0 ≤ ∫ r in s..(t : ℝ), viscousDissipation G r :=
+    intervalIntegral.integral_nonneg hst fun r _ ↦ viscousDissipation_nonneg G r
+  have hE := hs t hst
+  have hSq : ‖u t‖ ^ 2 ≤ ‖u s.toNNReal‖ ^ 2 := by nlinarith [mul_nonneg hν hd]
+  exact (sq_le_sq₀ (norm_nonneg _) (norm_nonneg _)).mp hSq
+
+/-- With nonnegative viscosity, a Leray–Hopf velocity with zero datum vanishes at every time. -/
+theorem IsLerayHopfSolution.eq_zero_of_initial_zero (h : IsLerayHopfSolution ν u₀ u G)
+    (hν : 0 ≤ ν) (hu₀ : u₀ = 0) : u = 0 := by
+  funext t
+  have hn := h.norm_le hν t
+  rw [hu₀, norm_zero] at hn
+  exact norm_eq_zero.mp (le_antisymm hn (norm_nonneg _))
+
 end IsLerayHopfSolution
+
+/-- Zero velocity and zero gradient solve the weak Navier–Stokes system for zero datum. -/
+theorem isLerayHopfSolution_zero {d : ℕ} (ν : ℝ) :
+    IsLerayHopfSolution ν (0 : VelocityLTwo d) (fun _ ↦ 0) (fun _ _ ↦ 0) := by
+  let E := EuclideanSpace ℝ (Fin d)
+  let μ : Measure E := volume
+  have hZero : (↑(0 : VelocityLTwo d) : E → E) =ᵐ[μ] 0 := Lp.coeFn_zero _ _ _
+  refine ⟨rfl, isWeaklyContinuousVelocity_of_continuous continuous_const, ?_,
+    aestronglyMeasurable_const, aestronglyMeasurable_const, ?_, ?_, ?_, ?_, ?_⟩
+  · intro _ φ _
+    have h := integral_congr_ae (μ := μ) (hZero.mono fun x hx ↦ by
+      show ⟪(0 : VelocityLTwo d) x, gradient φ x⟫_ℝ = 0
+      rw [hx, Pi.zero_apply, inner_zero_left])
+    simpa only [integral_zero] using h
+  · exact .of_forall fun _ ↦ TauCeti.hasWeakFDerivOn_zero.congr_ae
+      (by simpa only [TopologicalSpace.Opens.coe_top, Measure.restrict_univ] using hZero.symm)
+  · intro T _
+    simp [vectorGradientEnergy]
+  · intro φ _ _
+    have hθ (t : ℝ) : (∫ x, ⟪(0 : VelocityLTwo d) x, deriv (fun s ↦ φ (s, x)) t⟫_ℝ +
+        ⟪(0 : VelocityLTwo d) x, fderiv ℝ (fun y ↦ φ (t, y)) x ((0 : VelocityLTwo d) x)⟫_ℝ +
+        ν * ⟪(0 : VelocityLTwo d) x, Laplacian.laplacian (fun y ↦ φ (t, y)) x⟫_ℝ) = 0 := by
+      refine (integral_congr_ae (hZero.mono fun x hx ↦ ?_)).trans (integral_zero _ _)
+      simp
+    have h₀ : (∫ x, ⟪(0 : VelocityLTwo d) x, φ (0, x)⟫_ℝ) = 0 := by
+      refine (integral_congr_ae (hZero.mono fun x hx ↦ ?_)).trans (integral_zero _ _)
+      simp
+    simp only [hθ, integral_zero, h₀, add_zero]
+  · intro t
+    simp [viscousDissipation, vectorGradientEnergy]
+  · exact .of_forall fun s t _ ↦ by simp [viscousDissipation, vectorGradientEnergy]
 
 /-- **34.54**: for `ν > 0` every divergence-free `u₀ ∈ L²(ℝ³)` admits a global Leray–Hopf weak
 solution. -/
@@ -218,7 +313,10 @@ theorem exists_lerayHopf_threeDimensional {ν : ℝ} (hν : 0 < ν) (u₀ : Velo
       (G : ℝ≥0 → EuclideanSpace ℝ (Fin 3) →
         EuclideanSpace ℝ (Fin 3) →L[ℝ] EuclideanSpace ℝ (Fin 3)),
       IsLerayHopfSolution ν u₀ u G := by
-  sorry
+  by_cases hu : u₀ = 0
+  · subst u₀
+    exact ⟨fun _ ↦ 0, fun _ _ ↦ 0, isLerayHopfSolution_zero ν⟩
+  · sorry
 
 /-- **34.55**: for `ν > 0` and divergence-free `u₀ ∈ L²(ℝ²)` there is exactly one Leray–Hopf
 velocity curve. Gradient representatives are quantified existentially because they are only
@@ -229,6 +327,11 @@ theorem existsUnique_lerayHopf_twoDimensional {ν : ℝ} (hν : 0 < ν) (u₀ : 
       ∃ G : ℝ≥0 → EuclideanSpace ℝ (Fin 2) →
           EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2),
         IsLerayHopfSolution ν u₀ u G := by
-  sorry
+  by_cases hu : u₀ = 0
+  · subst u₀
+    refine ⟨0, ⟨fun _ _ ↦ 0, isLerayHopfSolution_zero ν⟩, ?_⟩
+    rintro u ⟨G, hG⟩
+    exact hG.eq_zero_of_initial_zero hν.le rfl
+  · sorry
 
 end CKMA

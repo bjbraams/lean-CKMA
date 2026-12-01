@@ -5,9 +5,12 @@ Authors: CKMA contributors
 -/
 module
 
+public import CKMA.Analysis.Approximation.Polynomial.AbsoluteValue
 public import CKMA.Analysis.Approximation.Polynomial.Alternation
+public import CKMA.Analysis.Approximation.Polynomial.Markov
+public import CKMA.Analysis.Approximation.Polynomial.Muntz
+public import CKMA.Analysis.Approximation.Polynomial.Newman
 public import Mathlib.Algebra.Polynomial.Derivative
-public import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 import Mathlib.Analysis.Normed.Module.FiniteDimension
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Chebyshev.RootsExtrema
 
@@ -157,16 +160,6 @@ theorem bestPolynomialError_nonneg (f : ApproximationIntervalMap) (n : ℕ) :
   · rintro r ⟨p, hp, rfl⟩
     exact norm_nonneg _
 
-/-- Any admissible polynomial gives an upper bound on best approximation error. -/
-theorem bestPolynomialError_le (f : ApproximationIntervalMap) (n : ℕ) (p : ℝ[X])
-    (hp : p.natDegree ≤ n) : bestPolynomialError f n ≤ ‖f - polynomialOnApproximationInterval p‖ :=
-      by
-  apply csInf_le
-  · refine ⟨0, ?_⟩
-    rintro r ⟨q, hq, rfl⟩
-    exact norm_nonneg _
-  · exact ⟨p, hp, rfl⟩
-
 /-- Increasing the admissible polynomial degree cannot increase best approximation error. -/
 theorem bestPolynomialError_antitone (f : ApproximationIntervalMap) :
     Antitone (bestPolynomialError f) := by
@@ -175,12 +168,6 @@ theorem bestPolynomialError_antitone (f : ApproximationIntervalMap) :
   · exact ⟨‖f - polynomialOnApproximationInterval 0‖, 0, by simp, rfl⟩
   · rintro r ⟨p, hp, rfl⟩
     exact bestPolynomialError_le f n p (hp.trans hmn)
-
-/-- **47.24**: Markov's sharp first-derivative bound, including interior points. -/
-theorem polynomial_markov {n : ℕ} (p : ℝ[X]) (hp : p.natDegree ≤ n)
-    {x : ℝ} (hx : x ∈ Set.Icc (-1 : ℝ) 1) :
-    |p.derivative.eval x| ≤ (n : ℝ) ^ 2 * ‖polynomialOnApproximationInterval p‖ := by
-  sorry
 
 /-- The `n²` Markov constant is attained by a nonzero polynomial of degree `n`. -/
 theorem polynomial_markov_sharp (n : ℕ) : ∃ p : ℝ[X], p.natDegree = n ∧ p ≠ 0 ∧
@@ -220,92 +207,5 @@ theorem polynomial_markov_sharp (n : ℕ) : ∃ p : ℝ[X], p.natDegree = n ∧ 
     simp
   · rw [hDp, hTp]
     ring
-
-/-- A nonnegative real power as a continuous function on `[0,1]`. -/
-@[expose]
-def muntzMonomial (a : ℝ) (ha : 0 ≤ a) : C(Set.Icc (0 : ℝ) 1, ℝ) :=
-  ⟨fun x ↦ x.1 ^ a, (Real.continuous_rpow_const ha).comp continuous_subtype_val⟩
-
-/-- The Müntz span includes the constant function as well as all prescribed powers. -/
-@[expose]
-def muntzSpan (a : ℕ → ℝ) (ha : ∀ n, 0 ≤ a n) :
-    Submodule ℝ C(Set.Icc (0 : ℝ) 1, ℝ) :=
-  Submodule.span ℝ (insert 1 (Set.range (fun n ↦ muntzMonomial (a n) (ha n))))
-
-/-- **47.13**: Müntz–Szász for strictly increasing positive exponents: the span of `1` and the
-powers `x ^ a n` is dense in `C([0, 1])` exactly when `∑ 1 / a n` diverges. A bounded exponent
-sequence has divergent reciprocal sum and dense span (it has a finite positive accumulation
-point), so no growth hypothesis on `a` is needed. -/
-theorem muntz_szasz (a : ℕ → ℝ) (ha0 : 0 < a 0) (hmono : StrictMono a) :
-    Dense (muntzSpan a (fun n ↦ (ha0.trans_le (hmono.monotone (Nat.zero_le n))).le) :
-      Set C(Set.Icc (0 : ℝ) 1, ℝ)) ↔ ¬ Summable (fun n ↦ (a n)⁻¹) := by
-  sorry
-
-/-- Evaluation of a Müntz monomial. -/
-@[simp]
-lemma muntzMonomial_apply (a : ℝ) (ha : 0 ≤ a) (x : Set.Icc (0 : ℝ) 1) :
-    muntzMonomial a ha x = x.1 ^ a :=
-  rfl
-
-/-- The Müntz span is the span of `1` and the prescribed powers. -/
-lemma muntzSpan_def (a : ℕ → ℝ) (ha : ∀ n, 0 ≤ a n) :
-    muntzSpan a ha =
-      Submodule.span ℝ (insert 1 (Set.range (fun n ↦ muntzMonomial (a n) (ha n)))) :=
-  rfl
-
-/-- A rational function on the interval whose denominator has no interval zeros. -/
-@[expose]
-def rationalOnApproximationInterval (p q : ℝ[X])
-    (hq : ∀ x : Set.Icc (-1 : ℝ) 1, q.eval x.1 ≠ 0) : ApproximationIntervalMap :=
-  ⟨fun x ↦ p.eval x.1 / q.eval x.1,
-    (p.continuous.comp continuous_subtype_val).div
-      (q.continuous.comp continuous_subtype_val) hq⟩
-
-/-- Best type-`(n,n)` rational approximation error, with poles excluded from the interval. -/
-@[expose]
-def bestRationalError (f : ApproximationIntervalMap) (n : ℕ) : ℝ :=
-  sInf {r | ∃ (p q : ℝ[X]) (hq : ∀ x : Set.Icc (-1 : ℝ) 1, q.eval x.1 ≠ 0),
-    p.natDegree ≤ n ∧ q.natDegree ≤ n ∧ r = ‖f - rationalOnApproximationInterval p q hq‖}
-
-/-- Evaluation of a rational function on the interval. -/
-@[simp]
-lemma rationalOnApproximationInterval_apply (p q : ℝ[X])
-    (hq : ∀ x : Set.Icc (-1 : ℝ) 1, q.eval x.1 ≠ 0) (x : Set.Icc (-1 : ℝ) 1) :
-    rationalOnApproximationInterval p q hq x = p.eval x.1 / q.eval x.1 :=
-  rfl
-
-/-- The best rational error is the infimum of the residual norms over pole-free rational
-functions of type `(n, n)`. -/
-lemma bestRationalError_def (f : ApproximationIntervalMap) (n : ℕ) :
-    bestRationalError f n =
-      sInf {r | ∃ (p q : ℝ[X]) (hq : ∀ x : Set.Icc (-1 : ℝ) 1, q.eval x.1 ≠ 0),
-        p.natDegree ≤ n ∧ q.natDegree ≤ n ∧ r = ‖f - rationalOnApproximationInterval p q hq‖} :=
-  rfl
-
-/-- The cusp function used in Newman's theorem. -/
-@[expose]
-def absoluteValueOnApproximationInterval : ApproximationIntervalMap :=
-  ⟨fun x ↦ |x.1|, continuous_subtype_val.abs⟩
-
-/-- Evaluation of the cusp function. -/
-@[simp]
-lemma absoluteValueOnApproximationInterval_apply (x : Set.Icc (-1 : ℝ) 1) :
-    absoluteValueOnApproximationInterval x = |x.1| :=
-  rfl
-
-/-- **47.40**: root-exponential two-sided rational approximation rates for `|x|`. -/
-theorem newman_rational_approximation : ∃ c₁ c₂ c₃ c₄ : ℝ,
-    0 < c₁ ∧ 0 < c₂ ∧ 0 < c₃ ∧ 0 < c₄ ∧ ∀ n : ℕ, 0 < n →
-      c₁ * Real.exp (-c₂ * Real.sqrt n) ≤
-        bestRationalError absoluteValueOnApproximationInterval n ∧
-      bestRationalError absoluteValueOnApproximationInterval n ≤
-        c₃ * Real.exp (-c₄ * Real.sqrt n) := by
-  sorry
-
-/-- The polynomial approximation rate for the same cusp is only of order `1/n`. -/
-theorem absoluteValue_polynomial_approximation : ∃ c C : ℝ, 0 < c ∧ 0 < C ∧
-    ∀ n : ℕ, 0 < n → c / n ≤ bestPolynomialError absoluteValueOnApproximationInterval n ∧
-      bestPolynomialError absoluteValueOnApproximationInterval n ≤ C / n := by
-  sorry
 
 end CKMA

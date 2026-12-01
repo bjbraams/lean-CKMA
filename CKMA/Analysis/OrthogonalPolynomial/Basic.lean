@@ -25,6 +25,7 @@ Sources: GAPS 48.6 and 48.14.
 ## Main definitions
 
 * `CKMA.HasFiniteMoments`: integrability of all monomial powers `x ^ n` with respect to `μ`.
+* `CKMA.RepresentsRealMoments`: a measure realizes a prescribed sequence of real moments.
 * `CKMA.IsOrthogonalPolynomial`: nonzero polynomial orthogonal to all polynomials of lower degree.
 * `CKMA.IsQuadratureRule`: exactness of a quadrature rule through a given polynomial degree.
 * `CKMA.christoffelKernel`: finite Christoffel kernel `∑ j ∈ range n, (p j).eval x * (p j).eval y`.
@@ -64,6 +65,16 @@ theorem HasFiniteMoments.isFiniteMeasure {μ : Measure ℝ} (hm : HasFiniteMomen
   have h := hm 0
   simp only [pow_zero] at h
   exact (integrable_const_iff_isFiniteMeasure (by norm_num : (1 : ℝ) ≠ 0)).mp h
+
+/-- A positive finite Borel measure represents the prescribed real moments. -/
+@[expose]
+def RepresentsRealMoments (μ : Measure ℝ) (s : ℕ → ℝ) : Prop :=
+  HasFiniteMoments μ ∧ ∀ n : ℕ, ∫ x, x ^ n ∂μ = s n
+
+/-- `RepresentsRealMoments μ s` means that `μ` has finite moments and `∫ xⁿ dμ = sₙ` for all `n`. -/
+theorem representsRealMoments_iff {μ : Measure ℝ} {s : ℕ → ℝ} :
+    RepresentsRealMoments μ s ↔ HasFiniteMoments μ ∧ ∀ n : ℕ, ∫ x, x ^ n ∂μ = s n :=
+  Iff.rfl
 
 /-- A nonzero polynomial orthogonal to all polynomials of smaller degree.
 Integrability is supplied separately by the moment hypothesis. -/

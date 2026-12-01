@@ -6,6 +6,7 @@ Authors: CKMA contributors
 module
 
 public import CKMA.Analysis.FunctionalAnalysis.Basic
+public import CKMA.Analysis.FunctionalAnalysis.WeakCompactness.James
 public import Mathlib.Analysis.Convex.Uniform
 public import Mathlib.MeasureTheory.Function.UniformIntegrable
 import TauCeti.Analysis.Normed.Module.WeakSpace.EberleinSmulian
@@ -41,8 +42,8 @@ Eberlein–Šmulian, Dunford–Pettis and the uniform convexity of `Lp` are cata
 restate the TauCeti results `TauCeti.isCompact_closure_toWeakSpace_iff`,
 `MeasureTheory.Lp.isCompact_closure_toWeakSpace_iff_uniformIntegrable` and
 `MeasureTheory.Lp.uniformConvexSpace` in terms of the predicates of
-`CKMA.Analysis.FunctionalAnalysis.Basic`, and add no mathematics. The sufficiency direction of
-James's theorem over `ℝ` is not available upstream.
+`CKMA.Analysis.FunctionalAnalysis.Basic`. James's theorem uses Pryce's subsequence extraction and convex
+perturbation argument.
 -/
 
 public section
@@ -67,16 +68,6 @@ theorem isRelativelyWeaklyCompact_iff_forall_exists_weaklyConverges (s : Set E) 
     TauCeti.isCompact_closure_toWeakSpace_iff]
   exact forall₂_congr fun u _ ↦ ⟨fun ⟨x, r, hr, h⟩ ↦ ⟨r, hr, x, h⟩,
     fun ⟨r, hr, x, h⟩ ↦ ⟨x, r, hr, h⟩⟩
-
-omit [NormedSpace 𝕜 E] in
-/-- **15.29**, the sufficiency direction of James's compactness theorem over the real scalars.
-Attainment of every real functional supplies boundedness, so no separate bound is assumed. -/
-theorem isCompact_toWeakSpace_image_of_forall_exists_max [NormedSpace ℝ E]
-    [CompleteSpace E] {s : Set E}
-    (hc : IsClosed s) (hv : Convex ℝ s)
-    (hattain : ∀ ℓ : E →L[ℝ] ℝ, ∃ x ∈ s, ∀ y ∈ s, ℓ y ≤ ℓ x) :
-    IsCompact (toWeakSpace ℝ E '' s) := by
-  sorry
 
 /-- **15.33**: scalar Lp is uniformly convex for every exponent strictly between one and infinity,
 the Hilbert exponent `p = 2` included. -/

@@ -31,6 +31,7 @@ import Mathlib.FieldTheory.Finiteness
 import Mathlib.LinearAlgebra.DFinsupp
 import Mathlib.LinearAlgebra.Eigenspace.Triangularizable
 import Mathlib.LinearAlgebra.FiniteDimensional.Basic
+import TauCeti.Analysis.Normed.Module.Complexification
 import TauCeti.RingTheory.Nilpotent.Log
 
 /-!
@@ -43,7 +44,9 @@ finite-dimensional complex space is built from the generalized eigenspace decomp
 TauCeti's finite logarithm of a unipotent element (`IsNilpotent.log`). On nilpotent elements the
 normed exponential is identified with that finite exponential by the terminating-series argument
 of TauCeti's `IsNilpotent.normedSpace_exp_eq_exp`. The Floquet factor `P t = U t exp (-t B)` is
-assembled from a logarithm `T B` of the monodromy `U T`.
+assembled from a logarithm `T B` of the monodromy `U T`. For the doubled real period,
+the square of a real monodromy has a logarithm obtained by adding a commuting logarithm of its
+TauCeti complexification to its conjugate and descending to the real space.
 
 ## Main definitions
 
@@ -60,6 +63,10 @@ assembled from a logarithm `T B` of the monodromy `U T`.
   `det (U t) = exp ∫₀ᵗ tr A` for a complex fundamental operator.
 * `CKMA.exists_normedSpace_exp_eq_of_isInvertible`: An invertible endomorphism of a
   finite-dimensional complex space has a logarithm.
+* `CKMA.exists_normedSpace_exp_eq_and_forall_commute`: The logarithm may be chosen to commute
+  with every operator that commutes with the original operator.
+* `CKMA.exists_normedSpace_exp_eq_sq_of_isInvertible`: The square of an invertible
+  finite-dimensional real endomorphism has a real logarithm.
 * `CKMA.IsFundamentalOperator.floquet_of_exp_eq`: A Floquet factor built from a logarithm of
   the monodromy.
 
@@ -175,7 +182,7 @@ lemma IsFundamentalOperator.add_period_eq_mul {𝕜 E : Type*} [RCLike 𝕜] [No
         ContinuousLinearMap.comp_assoc (A s) (U s) (U T)
     exact hmul.congr_deriv hassoc
   have hfg0 : F 0 = G 0 := by
-    show U (0 + T) = U 0 * U T
+    dsimp only [F, G]
     rw [zero_add, hU.1, one_mul]
   have hEq : EqOn F G (Icc a b) :=
     ODE_solution_unique_of_mem_Icc hLip ht0
@@ -467,16 +474,27 @@ private lemma exp_toContinuousLinearMap_genEigenspaceLog (φ : Module.End ℂ E)
   rw [hbody, hsum, exp_add_of_commute hcomm, hexps, hexplog, ← Algebra.smul_def, ← map_smul,
     hscale, hrest]
 
-/-- An invertible endomorphism of a finite-dimensional complex space has a logarithm. -/
-lemma exists_normedSpace_exp_eq_of_isInvertible {f : E →L[ℂ] E} (hf : f.IsInvertible) :
-    ∃ L : E →L[ℂ] E, exp L = f := by
+/-- Continuous endomorphisms are determined by their values on the maximal generalized
+eigenspaces of another endomorphism of the same finite-dimensional complex space. -/
+private lemma eq_of_apply_eq_on_maxGenEigenspace (φ : Module.End ℂ E) {L M : E →L[ℂ] E}
+    (h : ∀ μ, ∀ v ∈ Module.End.maxGenEigenspace φ μ, L v = M v) : L = M := by
+  have hker : LinearMap.ker ((L - M).toLinearMap) = ⊤ := by
+    rw [eq_top_iff, ← Module.End.iSup_maxGenEigenspace_eq_top φ]
+    refine iSup_le fun μ v hv ↦ ?_
+    rw [LinearMap.mem_ker, toLinearMap_sub, LinearMap.sub_apply, sub_eq_zero, coe_coe, coe_coe]
+    exact h μ v hv
+  ext v
+  have hvker : v ∈ LinearMap.ker ((L - M).toLinearMap) := by rw [hker]; trivial
+  rw [LinearMap.mem_ker, toLinearMap_sub, LinearMap.sub_apply, sub_eq_zero, coe_coe, coe_coe]
+    at hvker
+  exact hvker
+
+/-- Assemble the logarithm from the maximal generalized eigenspaces. -/
+private lemma exists_apply_eq_genEigenspaceLog (φ : Module.End ℂ E) :
+    ∃ L : E →L[ℂ] E, ∀ μ (w : Module.End.maxGenEigenspace φ μ),
+      L (w : E) = (genEigenspaceLog φ μ w : E) := by
   let _ : DecidableEq ℂ := fun a b ↦ Classical.propDecidable (a = b)
   have : IsNoetherian ℂ E := IsNoetherian.iff_fg.mpr inferInstance
-  have : CompleteSpace E := FiniteDimensional.completeSpace ℂ E
-  have : FiniteDimensional ℂ (E →L[ℂ] E) := ContinuousLinearMap.finiteDimensional
-  have : CompleteSpace (E →L[ℂ] E) := FiniteDimensional.completeSpace ℂ (E →L[ℂ] E)
-  let φ := f.toLinearMap
-  have hbot : Module.End.maxGenEigenspace φ 0 = ⊥ := maxGenEigenspace_eq_bot_of_isInvertible hf
   let p : ℂ → Submodule ℂ E := Module.End.maxGenEigenspace φ
   let e := (Module.End.independent_maxGenEigenspace φ).linearEquiv
     (Module.End.iSup_maxGenEigenspace_eq_top φ)
@@ -493,56 +511,192 @@ lemma exists_normedSpace_exp_eq_of_isInvertible {f : E →L[ℂ] E} (hf : f.IsIn
     rw [hs, DFinsupp.mapRange.linearMap_apply, DFinsupp.mapRange_single, Subtype.eta]
     dsimp only [e, iSupIndep.linearEquiv]
     erw [LinearEquiv.ofBijective_apply, DFinsupp.lsum_single, Submodule.subtype_apply]
-  refine ⟨L, ?_⟩
-  have hker : LinearMap.ker ((exp L - f).toLinearMap) = ⊤ := by
-    rw [eq_top_iff, ← Module.End.iSup_maxGenEigenspace_eq_top φ]
-    refine iSup_le fun μ ↦ ?_
-    intro v hv
-    rw [LinearMap.mem_ker, toLinearMap_sub, LinearMap.sub_apply, sub_eq_zero, coe_coe, coe_coe]
-    by_cases hμ : μ = 0
-    · have hv0 : v = 0 := by
-        rw [hμ, hbot] at hv
-        exact (Submodule.mem_bot ℂ).mp hv
-      simp [hv0]
-    · let w : p μ := ⟨v, hv⟩
-      have : CompleteSpace (p μ) := FiniteDimensional.completeSpace ℂ (p μ)
-      have : FiniteDimensional ℂ ((p μ) →L[ℂ] p μ) := ContinuousLinearMap.finiteDimensional
-      have : CompleteSpace ((p μ) →L[ℂ] p μ) := FiniteDimensional.completeSpace ℂ _
-      let blockC :=
-        Module.End.toContinuousLinearMap (𝕜 := ℂ) (p μ) (genEigenspaceLog φ μ)
-      have hpow : ∀ n, (L ^ n) v = ((blockC ^ n) w : E) := by
-        intro n
-        induction n with
-        | zero => simp [w]
-        | succ n ih =>
-          rw [pow_succ', mul_apply_eq_comp, ih]
-          have hstep := hact μ ((blockC ^ n) w)
-          rw [hstep]
-          rw [pow_succ', mul_apply_eq_comp]
-          rfl
-      have hsumL : HasSum (fun n ↦ (n !⁻¹ : ℂ) • (L ^ n) v) (exp L v) := by
-        simpa [apply_apply, smul_apply] using
-          (exp_series_hasSum_exp' (𝕂 := ℂ) L).mapL (apply ℂ E v)
-      have hsumB : HasSum (fun n ↦ (n !⁻¹ : ℂ) • ((blockC ^ n) w : E))
-          ((exp blockC w : E)) := by
-        have hs := (exp_series_hasSum_exp' (𝕂 := ℂ) blockC).mapL (apply ℂ (p μ) w)
-        have hsE := hs.mapL (p μ).subtype.toContinuousLinearMap
-        simpa [apply_apply, smul_apply, Submodule.coe_smul, LinearMap.coe_toContinuousLinearMap',
-          Submodule.subtype_apply] using hsE
-      have hsumL' : HasSum (fun n ↦ (n !⁻¹ : ℂ) • ((blockC ^ n) w : E)) (exp L v) := by
-        simpa [hpow] using hsumL
-      have hcoe := hsumL'.unique hsumB
-      rw [hcoe, exp_toContinuousLinearMap_genEigenspaceLog φ hμ]
-      rfl
-  ext v
-  have hvker : v ∈ LinearMap.ker ((exp L - f).toLinearMap) := by
-    rw [hker]
-    trivial
-  rw [LinearMap.mem_ker, toLinearMap_sub, LinearMap.sub_apply, sub_eq_zero, coe_coe, coe_coe]
-    at hvker
-  exact hvker
+  exact ⟨L, hact⟩
+
+omit [FiniteDimensional ℂ E] in
+/-- The logarithm on a generalized eigenspace commutes there with every operator
+commuting with the original endomorphism. -/
+private lemma commute_genEigenspaceLog {g φ : Module.End ℂ E} (h : Commute g φ) (μ : ℂ) :
+    Commute (g.restrict (Module.End.mapsTo_maxGenEigenspace_of_comm h.symm μ))
+      (genEigenspaceLog φ μ) := by
+  by_cases hμ : μ = 0
+  · simp only [genEigenspaceLog, dite_eq_left hμ]
+    exact Commute.zero_right _
+  unfold genEigenspaceLog
+  rw [dite_eq_right hμ]
+  let G := g.restrict (Module.End.mapsTo_maxGenEigenspace_of_comm h.symm μ)
+  let N₀ := (φ - algebraMap ℂ (Module.End ℂ E) μ).restrict
+    (Module.End.mapsTo_maxGenEigenspace_of_comm (Algebra.mul_sub_algebraMap_commutes φ μ) μ)
+  have hN₀ : Commute G N₀ :=
+    LinearMap.restrict_commute (h.sub_right (Algebra.commutes μ g).symm) _ _
+  have hu : Commute G (1 + μ⁻¹ • N₀ - 1) :=
+    ((Commute.one_right G).add_right (hN₀.smul_right _)).sub_right (Commute.one_right G)
+  have hlog : Commute G (IsNilpotent.log (1 + μ⁻¹ • N₀)) := by
+    rw [IsNilpotent.log_def]
+    exact Commute.sum_right _ _ _ fun n _ ↦ (hu.pow_right n).smul_right _
+  have hc : Commute G (algebraMap ℂ (Module.End ℂ (Module.End.maxGenEigenspace φ μ))
+      (Complex.log μ)) := (Algebra.commutes (Complex.log μ) G).symm
+  exact hc.add_right hlog
+
+/-- The blockwise logarithm exponentiates to the original invertible operator. -/
+private lemma exp_eq_of_apply_eq_genEigenspaceLog {f L : E →L[ℂ] E} (hf : f.IsInvertible)
+    (hact : ∀ μ (w : Module.End.maxGenEigenspace f.toLinearMap μ),
+      L (w : E) = (genEigenspaceLog f.toLinearMap μ w : E)) :
+    exp L = f := by
+  have : CompleteSpace E := FiniteDimensional.completeSpace ℂ E
+  have : FiniteDimensional ℂ (E →L[ℂ] E) := ContinuousLinearMap.finiteDimensional
+  have : CompleteSpace (E →L[ℂ] E) := FiniteDimensional.completeSpace ℂ _
+  let φ := f.toLinearMap
+  let p : ℂ → Submodule ℂ E := Module.End.maxGenEigenspace φ
+  have hbot : p 0 = ⊥ := maxGenEigenspace_eq_bot_of_isInvertible hf
+  refine eq_of_apply_eq_on_maxGenEigenspace φ fun μ v hv ↦ ?_
+  by_cases hμ : μ = 0
+  · have hv0 : v = 0 := by
+      have hv' : v ∈ p μ := hv
+      rw [hμ, hbot] at hv'
+      exact (Submodule.mem_bot ℂ).mp hv'
+    simp [hv0]
+  · let w : p μ := ⟨v, hv⟩
+    have : CompleteSpace (p μ) := FiniteDimensional.completeSpace ℂ (p μ)
+    have : FiniteDimensional ℂ ((p μ) →L[ℂ] p μ) := ContinuousLinearMap.finiteDimensional
+    have : CompleteSpace ((p μ) →L[ℂ] p μ) := FiniteDimensional.completeSpace ℂ _
+    let blockC :=
+      Module.End.toContinuousLinearMap (𝕜 := ℂ) (p μ) (genEigenspaceLog φ μ)
+    have hpow : ∀ n, (L ^ n) v = ((blockC ^ n) w : E) := by
+      intro n
+      induction n with
+      | zero => simp [w]
+      | succ n ih =>
+        rw [pow_succ', mul_apply_eq_comp, ih]
+        have hstep := hact μ ((blockC ^ n) w)
+        rw [hstep]
+        rw [pow_succ', mul_apply_eq_comp]
+        rfl
+    have hsumL : HasSum (fun n ↦ (n !⁻¹ : ℂ) • (L ^ n) v) (exp L v) := by
+      simpa [apply_apply, smul_apply] using
+        (exp_series_hasSum_exp' (𝕂 := ℂ) L).mapL (apply ℂ E v)
+    have hsumB : HasSum (fun n ↦ (n !⁻¹ : ℂ) • ((blockC ^ n) w : E))
+        ((exp blockC w : E)) := by
+      have hs := (exp_series_hasSum_exp' (𝕂 := ℂ) blockC).mapL (apply ℂ (p μ) w)
+      have hsE := hs.mapL (p μ).subtype.toContinuousLinearMap
+      simpa [apply_apply, smul_apply, Submodule.coe_smul, LinearMap.coe_toContinuousLinearMap',
+        Submodule.subtype_apply] using hsE
+    have hsumL' : HasSum (fun n ↦ (n !⁻¹ : ℂ) • ((blockC ^ n) w : E)) (exp L v) := by
+      simpa [hpow] using hsumL
+    have hcoe := hsumL'.unique hsumB
+    rw [hcoe, exp_toContinuousLinearMap_genEigenspaceLog φ hμ]
+    rfl
+
+/-- An invertible complex endomorphism has a logarithm commuting with every member
+of its centralizer. -/
+lemma exists_normedSpace_exp_eq_and_forall_commute {f : E →L[ℂ] E} (hf : f.IsInvertible) :
+    ∃ L : E →L[ℂ] E, exp L = f ∧ ∀ g, Commute g f → Commute g L := by
+  let φ := f.toLinearMap
+  obtain ⟨L, hact⟩ := exists_apply_eq_genEigenspaceLog φ
+  refine ⟨L, exp_eq_of_apply_eq_genEigenspaceLog hf hact, fun g hg ↦ ?_⟩
+  have hg' : Commute g.toLinearMap φ :=
+    hg.map (Module.End.toContinuousLinearMap (𝕜 := ℂ) E).symm
+  refine eq_of_apply_eq_on_maxGenEigenspace φ fun μ v hv ↦ ?_
+  let w : Module.End.maxGenEigenspace φ μ := ⟨v, hv⟩
+  have hmaps := Module.End.mapsTo_maxGenEigenspace_of_comm hg'.symm μ
+  let G := g.toLinearMap.restrict hmaps
+  have hblock : Commute G (genEigenspaceLog φ μ) := commute_genEigenspaceLog hg' μ
+  have hco : ((G w : Module.End.maxGenEigenspace φ μ) : E) = g v := rfl
+  rw [mul_apply_eq_comp, mul_apply_eq_comp, hact μ w, ← hco, hact μ (G w)]
+  exact congrArg (fun B : Module.End ℂ (Module.End.maxGenEigenspace φ μ) ↦ (B w : E))
+    hblock.eq
+
+/-- An invertible endomorphism of a finite-dimensional complex space has a logarithm. -/
+lemma exists_normedSpace_exp_eq_of_isInvertible {f : E →L[ℂ] E} (hf : f.IsInvertible) :
+    ∃ L : E →L[ℂ] E, exp L = f := by
+  obtain ⟨L, hL, _⟩ := exists_normedSpace_exp_eq_and_forall_commute hf
+  exact ⟨L, hL⟩
 
 end ComplexLog
+
+section RealLog
+
+open TauCeti.Complexification
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+
+local notation "Eℂ" => TauCeti.Complexification E
+
+/-- Complexification preserves finite dimensionality. -/
+private instance instFiniteDimensionalComplexification : FiniteDimensional ℂ Eℂ := by
+  have : FiniteDimensional ℝ Eℂ := (equivProd E).symm.toLinearEquiv.finiteDimensional
+  exact Module.Finite.of_restrictScalars_finite ℝ ℂ _
+
+/-- Conjugating an endomorphism by the real structure of a complexification. -/
+private def conjugateComplexifiedEnd : (Eℂ →L[ℂ] Eℂ) ≃+* (Eℂ →L[ℂ] Eℂ) :=
+  let e := (Module.End.toContinuousLinearMap (𝕜 := ℂ) Eℂ).toRingEquiv
+  e.symm.trans ((conjCLE E).toLinearEquiv.conjRingEquiv.trans e)
+
+/-- The endomorphism conjugation acts by conjugating its input and output. -/
+private theorem conjugateComplexifiedEnd_apply
+    (F : Eℂ →L[ℂ] Eℂ) (z : Eℂ) :
+    conjugateComplexifiedEnd F z = conj E (F (conj E z)) := by
+  calc
+    conjugateComplexifiedEnd F z = ((conjCLE E).toLinearEquiv.conjRingEquiv F.toLinearMap) z := rfl
+    _ = conj E (F (conj E z)) := by
+      rw [LinearEquiv.conjRingEquiv_apply_apply, ← ContinuousLinearEquiv.toLinearEquiv_symm,
+        conjCLE_symm, ContinuousLinearEquiv.coe_toLinearEquiv, coe_conjCLE, coe_coe]
+
+/-- Conjugation is continuous for the operator norm. -/
+private theorem continuous_conjugateComplexifiedEnd :
+    Continuous (conjugateComplexifiedEnd : (Eℂ →L[ℂ] Eℂ) → (Eℂ →L[ℂ] Eℂ)) := by
+  let S := Eℂ →L[ℂ] Eℂ
+  let F : S →ₗ[ℝ] S :=
+    { toFun := conjugateComplexifiedEnd
+      map_add' := map_add _
+      map_smul' := fun a f ↦ by
+        ext z <;> simp only [conjugateComplexifiedEnd_apply, RingHom.id_apply, smul_apply,
+          conj_re, conj_im, real_smul_re, real_smul_im, smul_neg] }
+  have : FiniteDimensional ℂ S := ContinuousLinearMap.finiteDimensional
+  have : FiniteDimensional ℝ S := FiniteDimensional.trans ℝ ℂ S
+  exact F.continuous_of_finiteDimensional
+
+/-- An endomorphism and its conjugate sum to the complexification of a real endomorphism. -/
+private theorem exists_complexify_eq_add_conjugate (F : Eℂ →L[ℂ] Eℂ) :
+    ∃ L : E →L[ℝ] E, F + conjugateComplexifiedEnd F = L.complexify := by
+  let T := F + conjugateComplexifiedEnd F
+  let L := (reCLM E).comp ((T.restrictScalars ℝ).comp (ofRealLI E).toContinuousLinearMap)
+  refine ⟨L, (eq_complexify_iff L T).mpr fun x ↦ ?_⟩
+  ext
+  · simp only [L, ofReal_re, comp_apply, coe_restrictScalars',
+      LinearIsometry.coe_toContinuousLinearMap, ofRealLI_apply, reCLM_apply]
+  · simp only [T, add_apply, add_im, conjugateComplexifiedEnd_apply,
+      conj_ofReal, conj_im, add_neg_cancel, ofReal_im]
+
+/-- The square of an invertible real endomorphism has a real logarithm.
+
+Complexify the endomorphism, choose a logarithm in the center of its centralizer,
+and add its conjugate. The two logarithms commute and the sum descends to the real space. -/
+lemma exists_normedSpace_exp_eq_sq_of_isInvertible {f : E →L[ℝ] E} (hf : f.IsInvertible) :
+    ∃ L : E →L[ℝ] E, exp L = f ^ 2 := by
+  have : CompleteSpace E := FiniteDimensional.completeSpace ℝ E
+  let +nondep : NormedAlgebra ℚ (E →L[ℝ] E) := .restrictScalars ℚ ℝ _
+  let +nondep : NormedAlgebra ℚ (Eℂ →L[ℂ] Eℂ) := .restrictScalars ℚ ℂ _
+  have hfc : f.complexify.IsInvertible := by
+    apply IsInvertible.of_inverse (g := f.inverse.complexify)
+    · rw [← complexify_comp, hf.self_comp_inverse, complexify_id]
+    · rw [← complexify_comp, hf.inverse_comp_self, complexify_id]
+  obtain ⟨G, hG, hcomm⟩ := exists_normedSpace_exp_eq_and_forall_commute hfc
+  let J : (Eℂ →L[ℂ] Eℂ) ≃+* (Eℂ →L[ℂ] Eℂ) := conjugateComplexifiedEnd
+  have hJf : J f.complexify = f.complexify := by
+    refine ContinuousLinearMap.ext fun z ↦ ?_
+    rw [conjugateComplexifiedEnd_apply, conj_complexify, conj_conj]
+  have hJGf : Commute (J G) f.complexify := by
+    rw [← hJf]
+    exact (hcomm f.complexify (Commute.refl _)).symm.map J
+  obtain ⟨L, hL⟩ := exists_complexify_eq_add_conjugate G
+  refine ⟨L, (complexifyₗᵢ E E).injective ?_⟩
+  rw [complexifyₗᵢ_apply, complexifyₗᵢ_apply, ← complexifyAlgHom_apply, map_exp _
+      continuous_complexifyAlgHom, complexifyAlgHom_apply, ← hL,
+    exp_add_of_commute (hcomm _ hJGf).symm, hG,
+    ← map_exp J continuous_conjugateComplexifiedEnd, hG, hJf, complexify_pow, pow_two]
+
+end RealLog
 
 /-- A fundamental operator on a finite-dimensional space is invertible at every time. -/
 lemma IsFundamentalOperator.isInvertible_of_finiteDimensional {𝕜 E : Type*} [RCLike 𝕜]

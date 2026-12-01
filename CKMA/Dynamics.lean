@@ -6,6 +6,10 @@ Authors: CKMA contributors
 module
 
 public import CKMA.Dynamics.Complex.EscapingSet
+public import CKMA.Dynamics.Complex.EscapingSet.Basic
+public import CKMA.Dynamics.Complex.EscapingSet.Growth
+public import CKMA.Dynamics.Complex.EscapingSet.Hull
+public import CKMA.Dynamics.Complex.EscapingSet.Unbounded
 public import CKMA.Dynamics.Complex.Linearization
 public import CKMA.Dynamics.Complex.Linearization.Boettcher
 public import CKMA.Dynamics.Complex.Linearization.Koenigs
@@ -33,6 +37,8 @@ public import CKMA.Dynamics.Lyapunov
 public import CKMA.Dynamics.ODE.Planar
 public import CKMA.Dynamics.ODE.Planar.Basic
 public import CKMA.Dynamics.ODE.Planar.Bendixson
+public import CKMA.Dynamics.ODE.Planar.Bendixson.Chord
+public import CKMA.Dynamics.ODE.Planar.Bendixson.CrossingOrder
 public import CKMA.Dynamics.ODE.Planar.Transversal
 public import CKMA.Dynamics.Orbit.Basic
 

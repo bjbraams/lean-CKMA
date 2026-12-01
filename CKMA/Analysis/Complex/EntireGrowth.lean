@@ -11,6 +11,8 @@ public import CKMA.Analysis.Complex.EntireGrowth.Product
 public import TauCeti.Analysis.Complex.GrowthOrder
 
 import CKMA.Analysis.Complex.EntireGrowth.Factor
+import CKMA.Analysis.Complex.EntireGrowth.FourValues
+import CKMA.Analysis.Complex.EntireGrowth.LogDerivative
 import CKMA.Analysis.Complex.EntireGrowth.Removal
 
 /-!
@@ -260,8 +262,8 @@ theorem logarithmic_derivative_estimate {f : ℂ → ℂ} (hf : Differentiable �
     ∃ E : Set ℝ, MeasurableSet E ∧ volume E < ∞ ∧ ∃ C R : ℝ, 0 < C ∧ 1 < R ∧
       ∀ r : ℝ, R ≤ r → r ∉ E →
         ValueDistribution.proximity (fun z ↦ iteratedDeriv k f z / f z) ⊤ r ≤
-          C * (Real.log (max 1 (ValueDistribution.characteristic f ⊤ r)) + Real.log r) := by
-  sorry
+          C * (Real.log (max 1 (ValueDistribution.characteristic f ⊤ r)) + Real.log r) :=
+  exists_logarithmic_derivative_estimate hf
 
 /-- **41.48**: four shared finite values determine a nonconstant entire function. Infinity is
 their common omitted spherical value. Only `g` is assumed nonconstant: a constant `f` sharing
@@ -271,6 +273,12 @@ theorem four_value_entire {f g : ℂ → ℂ} (hf : Differentiable ℂ f) (hg : 
     (hng : ∃ z w, g z ≠ g w)
     (a : Fin 4 → ℂ) (ha : Function.Injective a)
     (hshared : ∀ i z, f z = a i ↔ g z = a i) : f = g := by
-  sorry
+  classical
+  let s := Finset.univ.image a
+  refine eq_of_shared_four_fibres hf hg hng s
+    (by simp [s, Finset.card_image_of_injective _ ha]) ?_
+  intro b hb z
+  obtain ⟨i, _, rfl⟩ := Finset.mem_image.1 hb
+  exact hshared i z
 
 end CKMA

@@ -5,8 +5,7 @@ Authors: CKMA contributors
 -/
 module
 
-public import Mathlib.Topology.MetricSpace.HausdorffDimension
-public import Mathlib.Analysis.Normed.Lp.MeasurableSpace
+public import CKMA.Analysis.GeometricMeasure.Dimension.Frostman
 
 /-!
 # Frostman measures and planar projections
@@ -40,29 +39,6 @@ namespace CKMA
 
 open MeasureTheory Filter Topology
 open scoped ENNReal NNReal MeasureTheory
-
-/-- Frostman ball growth. Finiteness of the measure and positivity of the exponent
-and constant are separate hypotheses of the existence theorem. -/
-@[expose]
-def HasFrostmanBound {E : Type*} [MetricSpace E] [MeasurableSpace E]
-    (μ : Measure E) (s C : ℝ) : Prop :=
-  ∀ (x : E) (r : ℝ), 0 < r → μ (Metric.ball x r) ≤ ENNReal.ofReal (C * r ^ s)
-
-/-- The defining ball bound of `HasFrostmanBound`. -/
-theorem hasFrostmanBound_iff {E : Type*} [MetricSpace E] [MeasurableSpace E]
-    {μ : Measure E} {s C : ℝ} : HasFrostmanBound μ s C ↔
-      ∀ (x : E) (r : ℝ), 0 < r → μ (Metric.ball x r) ≤ ENNReal.ofReal (C * r ^ s) :=
-  Iff.rfl
-
-/-- **37.4**: positivity of Hausdorff measure on a compact Euclidean set is equivalent to
-an actually supported probability with a finite Frostman constant. At positive exponent this
-positivity is equivalent to positivity of Hausdorff content. -/
-theorem frostman_compact {d : ℕ} {s : ℝ} (hs : 0 < s)
-    (K : Set (EuclideanSpace ℝ (Fin d))) (hK : IsCompact K) :
-    0 < Measure.hausdorffMeasure s K ↔
-      ∃ μ : Measure (EuclideanSpace ℝ (Fin d)), IsProbabilityMeasure μ ∧ μ Kᶜ = 0 ∧
-        ∃ C : ℝ, 0 < C ∧ HasFrostmanBound μ s C := by
-  sorry
 
 /-- Orthogonal scalar coordinate projection of the Euclidean plane at angle theta. -/
 @[expose]

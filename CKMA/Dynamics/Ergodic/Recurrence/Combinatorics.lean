@@ -19,7 +19,9 @@ import Mathlib.Tactic.ReduceModChar
 # Varnavides window counting for arithmetic progressions
 
 Finitary window-counting combinatorics deducing quadratic lower bounds on the number of
-arithmetic progressions in dense subsets of `{0, …, N - 1}` from Roth's theorem.
+arithmetic progressions in dense subsets of `{0, …, N - 1}` from a fixed scale of
+progression existence. The averaging principle follows Tao–Vu, *Additive Combinatorics*,
+§10.1 (pp. 373–375). Roth's theorem supplies the scale for length three.
 
 ## Main definitions
 
@@ -30,6 +32,8 @@ arithmetic progressions in dense subsets of `{0, …, N - 1}` from Roth's theore
 
 ## Main results
 
+* `CKMA.exists_pos_mul_sq_le_progressionCount_of_dense_progression`: Varnavides averaging from
+  a single fixed scale of dense progression existence.
 * `CKMA.exists_pos_mul_sq_le_progressionCount`: for `L ≥ 3`, positive-density subsets of long
   intervals contain quadratically many `L`-term progressions. The case `L = 3` follows from
   Roth's theorem, the case `L ≥ 4` from
@@ -94,18 +98,6 @@ private lemma exists_threeAP_of_gt_roth {M : ℕ} {B : Finset ℕ}
     · rw [hend_eq]; exact haM
     · rw [hmid_eq]; exact hb
     · rw [hend_eq]; exact ha
-
-/-- Every nonempty initial interval has Roth number at least one. -/
-private lemma one_le_rothNumberNat {M : ℕ} (hM : 1 ≤ M) : 1 ≤ rothNumberNat M := by
-  have hfree : ThreeAPFree (({0} : Finset ℕ) : Set ℕ) := by
-    intro a ha b hb c hc _
-    simp only [mem_coe, mem_singleton] at ha hb
-    rw [ha, hb]
-  have hlt : ∀ x ∈ ({0} : Finset ℕ), x < M := by
-    intro x hx
-    simp only [mem_singleton] at hx
-    omega
-  exact hfree.le_rothNumberNat ({0} : Finset ℕ) hlt (by simp)
 
 /-- A scale on which subsets denser than `ε` contain a 3-term progression. -/
 private lemma exists_roth_scale {ε : ℝ} (hε : 0 < ε) :
@@ -256,65 +248,51 @@ private lemma windowHits_subset (S : Finset ℕ) (M : ℕ) (p : ℕ × ℕ) :
     windowHits S M p ⊆ range M :=
   filter_subset _ _
 
-/-- An index progression in a window produces an ambient progression in `S`. -/
-private lemma ambient_of_window {S : Finset ℕ} {M N R t s i u : ℕ}
-    (hw : (t, s) ∈ windowParams M N R) (hu : 0 < u) (hiu : i + 2 * u < M)
-    (hi : i ∈ windowHits S M (t, s)) (hmid : i + u ∈ windowHits S M (t, s))
-    (hend : i + 2 * u ∈ windowHits S M (t, s)) :
-    0 < u * s ∧ t + i * s + 2 * (u * s) < N ∧ t + i * s ∈ S ∧
-      t + i * s + u * s ∈ S ∧ t + i * s + 2 * (u * s) ∈ S := by
-  have hs0 : 0 < s := (mem_Icc.mp (mem_product.mp (mem_filter.mp hw).1).2).1
-  have hd : 0 < u * s := Nat.mul_pos hu hs0
-  have hfit : t + (M - 1) * s < N := (mem_filter.mp hw).2
-  have hpoint (j) (hj : j ∈ windowHits S M (t, s)) : t + j * s ∈ S := (mem_filter.mp hj).2
-  have heq2 : t + i * s + 2 * (u * s) = t + (i + 2 * u) * s := by ring
-  have heq1 : t + i * s + u * s = t + (i + u) * s := by ring
-  have hle : (i + 2 * u) * s ≤ (M - 1) * s :=
-    Nat.mul_le_mul_right _ (Nat.le_sub_one_of_lt hiu)
-  have hlt : t + i * s + 2 * (u * s) < N := by
-    rw [heq2]
-    exact (Nat.add_le_add_left hle t).trans_lt hfit
-  refine ⟨hd, hlt, hpoint i hi, ?_, ?_⟩
-  · rw [heq1]; exact hpoint (i + u) hmid
-  · rw [heq2]; exact hpoint (i + 2 * u) hend
-
-/-- Indices of a nontrivial 3-term progression inside `{0, …, M - 1}`. -/
-private structure IndexAP (M : ℕ) where
+/-- Indices of a nontrivial `L`-term progression inside `{0, …, M - 1}`. -/
+private structure IndexAP (L M : ℕ) where
   /-- Starting index of the progression. -/
   i : ℕ
   /-- Common difference of the progression. -/
   u : ℕ
   /-- Positivity of the common difference. -/
   hu : 0 < u
-  /-- Bound ensuring the third term lies below `M`. -/
-  hiu : i + 2 * u < M
+  /-- Bound ensuring the final term lies below `M`. -/
+  fits : i + (L - 1) * u < M
 
-/-- A window whose hit set exceeds the Roth number carries a 3-term progression of `S`. -/
-private lemma exists_indexAP_of_window {S : Finset ℕ} {M N R : ℕ} {δ : ℝ}
-    (hroth : (rothNumberNat M : ℝ) ≤ (δ / 8) * (M : ℝ)) (hM : 1 ≤ M)
-    {p : ℕ × ℕ} (hp : p ∈ windowParams M N R)
-    (hhits : Nat.ceil ((δ / 4) * (M : ℝ)) ≤ (windowHits S M p).card) :
-    ∃ w : IndexAP M, 0 < p.2 ∧ 0 < w.u * p.2 ∧
-      p.1 + w.i * p.2 + 2 * (w.u * p.2) < N ∧ p.1 + w.i * p.2 ∈ S ∧
-      p.1 + w.i * p.2 + w.u * p.2 ∈ S ∧
-      p.1 + w.i * p.2 + 2 * (w.u * p.2) ∈ S := by
-  let B := windowHits S M p
-  have hgt : rothNumberNat M < B.card := by
-    have h2 : (2 * rothNumberNat M : ℝ) ≤ (B.card : ℝ) := by
-      calc
-        (2 * rothNumberNat M : ℝ) = 2 * (rothNumberNat M : ℝ) := rfl
-        _ ≤ 2 * ((δ / 8) * (M : ℝ)) := by gcongr
-        _ = (δ / 4) * (M : ℝ) := by ring
-        _ ≤ (Nat.ceil ((δ / 4) * (M : ℝ)) : ℝ) := Nat.le_ceil _
-        _ ≤ (B.card : ℝ) := by exact_mod_cast hhits
-    have hnat : 2 * rothNumberNat M ≤ B.card := by exact_mod_cast h2
-    have hone : 1 ≤ rothNumberNat M := one_le_rothNumberNat hM
-    omega
+/-- An index progression in a window produces an ambient progression in `S`. -/
+private lemma ambient_of_window {S : Finset ℕ} {L M N R : ℕ} {p : ℕ × ℕ}
+    (hw : p ∈ windowParams M N R) (w : IndexAP L M)
+    (hhits : ∀ j ∈ range L, w.i + j * w.u ∈ windowHits S M p) :
+    0 < p.2 ∧ p.1 + w.i * p.2 + (L - 1) * (w.u * p.2) < N ∧
+      ∀ j ∈ range L, p.1 + w.i * p.2 + j * (w.u * p.2) ∈ S := by
+  refine ⟨(mem_Icc.mp (mem_product.mp (mem_filter.mp hw).1).2).1, ?_, ?_⟩
+  · have hlast := Nat.mul_le_mul_right p.2 (Nat.le_sub_one_of_lt w.fits)
+    calc
+      _ = p.1 + (w.i + (L - 1) * w.u) * p.2 := by ring
+      _ ≤ p.1 + (M - 1) * p.2 := Nat.add_le_add_left hlast p.1
+      _ < N := (mem_filter.mp hw).2
+  · intro j hj
+    have heq : p.1 + w.i * p.2 + j * (w.u * p.2) = p.1 + (w.i + j * w.u) * p.2 := by ring
+    rw [heq]
+    exact (mem_windowHits_iff.mp (hhits j hj)).2
+
+/-- A fixed scale where Roth's theorem supplies a progression at the given density. -/
+private lemma exists_dense_threeAP_scale {δ : ℝ} (hδ : 0 < δ) :
+    ∃ M : ℕ, 1 ≤ M ∧ ∀ B : Finset ℕ, B ⊆ range M → δ * (M : ℝ) ≤ B.card →
+      ∃ i u : ℕ, 0 < u ∧ i + (3 - 1) * u < M ∧ ∀ j ∈ range 3, i + j * u ∈ B := by
+  obtain ⟨M, hM, hroth⟩ := exists_roth_scale (half_pos hδ)
+  refine ⟨M, hM, fun B hB hcard ↦ ?_⟩
+  have hMpos : 0 < (M : ℝ) := by exact_mod_cast hM
+  have hlt : (rothNumberNat M : ℝ) < B.card :=
+    hroth.trans_lt ((mul_lt_mul_of_pos_right (half_lt_self hδ) hMpos).trans_le hcard)
   obtain ⟨i, u, hu, hiu, hi, hmid, hend⟩ :=
-    exists_threeAP_of_gt_roth (windowHits_subset S M p) hgt
-  have hs0 : 0 < p.2 := (mem_Icc.mp (mem_product.mp (mem_filter.mp hp).1).2).1
-  have hamb := ambient_of_window hp hu hiu hi hmid hend
-  exact ⟨⟨i, u, hu, hiu⟩, hs0, hamb⟩
+    exists_threeAP_of_gt_roth hB (by exact_mod_cast hlt)
+  refine ⟨i, u, hu, hiu, fun j hj ↦ ?_⟩
+  rw [mem_range] at hj
+  interval_cases j
+  · simpa only [zero_mul, add_zero] using hi
+  · simpa only [one_mul] using hmid
+  · exact hend
 
 /-- Comparing a hit-sum with a cap on the poor windows produces many rich windows. -/
 private lemma good_ratio {δ M cap P G H : ℝ} (hM : 0 < M) (hδ1 : δ ≤ 1)
@@ -440,14 +418,14 @@ private lemma incidence_ge {S : Finset ℕ} {M N bnd R : ℕ} (hR : R = bnd / M)
       _ = yis'.1 - yis'.2.1 * yis'.2.2 + yis'.2.1 * yis'.2.2 := by rw [hi, hs]
       _ = yis'.1 := hy'.symm
 
-/-- Each ambient 3-term progression comes from at most `M * M` rich windows, so the number of
-rich windows is at most `M * M` times `progressionCount 3 N S`. -/
-private lemma card_good_le_mul_progressionCount {M N : ℕ} {S : Finset ℕ} {good : Finset (ℕ × ℕ)}
-    (hprog : ∀ p ∈ good, ∃ w : IndexAP M, 0 < p.2 ∧ 0 < w.u * p.2 ∧
-      p.1 + w.i * p.2 + 2 * (w.u * p.2) < N ∧ p.1 + w.i * p.2 ∈ S ∧
-      p.1 + w.i * p.2 + w.u * p.2 ∈ S ∧
-      p.1 + w.i * p.2 + 2 * (w.u * p.2) ∈ S) :
-    good.card ≤ M * M * progressionCount 3 N S := by
+/-- An ambient progression comes from at most `M * M` rich windows. -/
+private lemma card_good_le_mul_progressionCount {L M N : ℕ} (hL : 2 ≤ L)
+    {S : Finset ℕ} {good : Finset (ℕ × ℕ)}
+    (hprog : ∀ p ∈ good, ∃ w : IndexAP L M, 0 < p.2 ∧
+      p.1 + w.i * p.2 + (L - 1) * (w.u * p.2) < N ∧
+      ∀ j ∈ range L, p.1 + w.i * p.2 + j * (w.u * p.2) ∈ S) :
+    good.card ≤ M * M * progressionCount L N S := by
+  have hLpos : 0 < L - 1 := by omega
   let f : ℕ × ℕ → ℕ × ℕ := fun p =>
     if h : p ∈ good then
       let w := Classical.choose (hprog p h)
@@ -483,11 +461,11 @@ private lemma card_good_le_mul_progressionCount {M N : ℕ} {S : Finset ℕ} {go
       rw [mem_coe, mem_product]
       dsimp [ψ]
       rw [hi, hu, mem_range, mem_range]
-      have hiu := (Classical.choose (hprog p hpg)).hiu
+      have hiu := (Classical.choose (hprog p hpg)).fits
       constructor
       · exact Nat.lt_of_le_of_lt (Nat.le_add_right _ _) hiu
       · exact Nat.lt_of_le_of_lt
-          ((Nat.le_mul_of_pos_left _ (by decide : 0 < 2)).trans
+          ((Nat.le_mul_of_pos_left _ hLpos).trans
             (Nat.le_add_left _ _)) hiu
     · intro p hp p' hp' heq
       rw [mem_coe] at hp hp'
@@ -538,38 +516,21 @@ private lemma card_good_le_mul_progressionCount {M N : ℕ} {S : Finset ℕ} {go
           exact h0
         exact Nat.add_right_cancel (hleft.symm.trans hright)
       exact Prod.ext ht hstep
-  have himage : good.image f ⊆ (apParams 3 N).filter fun q =>
-      ∀ j ∈ range 3, q.1 + j * q.2 ∈ S := by
+  have himage : good.image f ⊆ (apParams L N).filter fun q =>
+      ∀ j ∈ range L, q.1 + j * q.2 ∈ S := by
     intro q hq
-    rw [mem_image] at hq
-    obtain ⟨p, hp, rfl⟩ := hq
-    have hw := Classical.choose_spec (hprog p hp)
-    have hfp : f p = (p.1 + (Classical.choose (hprog p hp)).i * p.2,
-        (Classical.choose (hprog p hp)).u * p.2) := by simp [f, hp]
-    rw [mem_filter]
-    refine ⟨?_, ?_⟩
-    · rw [apParams, mem_filter, mem_product, hfp]
-      set w := Classical.choose (hprog p hp)
-      have ha : p.1 + w.i * p.2 < N :=
-        Nat.lt_of_le_of_lt (Nat.le_add_right _ _) hw.2.2.1
-      have hd : w.u * p.2 < N := by
-        have : w.u * p.2 ≤ 2 * (w.u * p.2) := Nat.le_mul_of_pos_left _ (by decide : 0 < 2)
-        exact Nat.lt_of_le_of_lt this (Nat.lt_of_le_of_lt (Nat.le_add_left _ _) hw.2.2.1)
-      refine ⟨⟨mem_range.mpr ha, mem_range.mpr hd⟩, hw.2.1, ?_⟩
-      simpa [Nat.mul_comm] using hw.2.2.1
-    · intro j hj
-      rw [hfp]
-      set w := Classical.choose (hprog p hp)
-      rw [mem_range] at hj
-      interval_cases j
-      · simpa using hw.2.2.2.1
-      · have : p.1 + w.i * p.2 + 1 * (w.u * p.2) =
-            p.1 + w.i * p.2 + w.u * p.2 := by ring
-        simpa [this] using hw.2.2.2.2.1
-      · simpa using hw.2.2.2.2.2
+    obtain ⟨p, hp, rfl⟩ := mem_image.mp hq
+    let w := Classical.choose (hprog p hp)
+    obtain ⟨hs, hlast, hall⟩ := Classical.choose_spec (hprog p hp)
+    have hfp : f p = (p.1 + w.i * p.2, w.u * p.2) := by simp [f, hp, w]
+    have ha := (Nat.le_add_right (p.1 + w.i * p.2) ((L - 1) * (w.u * p.2))).trans_lt hlast
+    have hd := ((Nat.le_mul_of_pos_left (w.u * p.2) hLpos).trans
+      (Nat.le_add_left _ _)).trans_lt hlast
+    rw [mem_filter, hfp, mem_apParams_iff]
+    exact ⟨⟨ha, hd, Nat.mul_pos w.hu hs, hlast⟩, hall⟩
   have hmul : good.card ≤ M * M * #(good.image f) :=
     card_le_mul_card_image good (M * M) hfiber
-  have hcount : #(good.image f) ≤ progressionCount 3 N S := by
+  have hcount : #(good.image f) ≤ progressionCount L N S := by
     simpa [progressionCount] using card_le_card himage
   exact hmul.trans (Nat.mul_le_mul_left _ hcount)
 
@@ -675,28 +636,39 @@ private lemma div_le_card_windowParams {M N : ℕ} {η : ℝ} (hM : 1 ≤ M) (h�
     _ ≤ R * ((N - bnd : ℕ) : ℝ) := mul_le_mul hRlow hNsub (by positivity) (by positivity)
     _ ≤ _ := hPge
 
-/-- Each rich window carries a 3-term progression of `S`, so the number of rich windows
-divided by `M * M` is at most the progression count. -/
-private lemma card_filter_div_le_progressionCount {S : Finset ℕ} {M N R : ℕ} {δ : ℝ}
-    (hroth : (rothNumberNat M : ℝ) ≤ (δ / 8) * (M : ℝ)) (hM : 1 ≤ M) :
+/-- The window count bounds the progression count given a fixed dense-progression scale. -/
+private lemma card_filter_div_le_progressionCount {S : Finset ℕ} {L M N R : ℕ} {δ : ℝ}
+    (hL : 2 ≤ L) (hM : 1 ≤ M)
+    (hprog : ∀ B : Finset ℕ, B ⊆ range M → (δ / 4) * (M : ℝ) ≤ B.card →
+      ∃ i u : ℕ, 0 < u ∧ i + (L - 1) * u < M ∧ ∀ j ∈ range L, i + j * u ∈ B) :
     (((windowParams M N R).filter fun p =>
         ⌈(δ / 4) * (M : ℝ)⌉₊ ≤ (windowHits S M p).card).card : ℝ) / (M * M) ≤
-      progressionCount 3 N S := by
-  have hnat := card_good_le_mul_progressionCount (N := N)
-    (good := (windowParams M N R).filter fun p => ⌈(δ / 4) * (M : ℝ)⌉₊ ≤ (windowHits S M p).card)
-    fun p hp => exists_indexAP_of_window (S := S) (N := N) (R := R) hroth hM
-      (mem_filter.mp hp).1 (mem_filter.mp hp).2
+      progressionCount L N S := by
+  have hnat := card_good_le_mul_progressionCount hL (N := N) (S := S)
+    (good := (windowParams M N R).filter fun p =>
+      ⌈(δ / 4) * (M : ℝ)⌉₊ ≤ (windowHits S M p).card) fun p hp ↦ by
+    have hcard : (δ / 4) * (M : ℝ) ≤ (windowHits S M p).card :=
+      (Nat.le_ceil _).trans (by exact_mod_cast (mem_filter.mp hp).2)
+    obtain ⟨i, u, hu, hfit, hhits⟩ :=
+      hprog _ (windowHits_subset S M p) hcard
+    let w : IndexAP L M := ⟨i, u, hu, hfit⟩
+    exact ⟨w, ambient_of_window (mem_filter.mp hp).1 w hhits⟩
   have hcast := (Nat.cast_le (α := ℝ)).mpr hnat
   push_cast at hcast
   have hMpos : (0 : ℝ) < M := by exact_mod_cast hM
   rw [div_le_iff₀ (mul_pos hMpos hMpos)]
   linarith
 
-/-- Positive-density subsets of long intervals contain quadratically many 3-term progressions. -/
-private lemma numerous_progression_three {δ : ℝ} (hδ : 0 < δ) :
+/-- Varnavides averaging on intervals. One finite scale at density `δ / 4` where every
+dense subset contains a progression suffices for a quadratic count at density `δ`.
+See Tao–Vu, *Additive Combinatorics*, §10.1 (pp. 373–375), for the counting principle. -/
+theorem exists_pos_mul_sq_le_progressionCount_of_dense_progression {L : ℕ} (hL : 2 ≤ L)
+    {δ : ℝ} (hδ : 0 < δ)
+    (hscale : ∃ M : ℕ, 1 ≤ M ∧ ∀ B : Finset ℕ, B ⊆ range M → (δ / 4) * (M : ℝ) ≤ B.card →
+      ∃ i u : ℕ, 0 < u ∧ i + (L - 1) * u < M ∧ ∀ j ∈ range L, i + j * u ∈ B) :
     ∃ c : ℝ, 0 < c ∧ ∃ N0 : ℕ, ∀ N, N0 ≤ N → ∀ S : Finset ℕ,
       S ⊆ range N → δ * (N : ℝ) ≤ (S.card : ℝ) →
-      c * (N : ℝ) ^ 2 ≤ (progressionCount 3 N S : ℝ) := by
+      c * (N : ℝ) ^ 2 ≤ (progressionCount L N S : ℝ) := by
   by_cases hδ1 : 1 < δ
   · refine ⟨1, by positivity, 1, ?_⟩
     intro N hN S hS hdense
@@ -706,8 +678,7 @@ private lemma numerous_progression_three {δ : ℝ} (hδ : 0 < δ) :
     have hlt : (N : ℝ) < δ * N := by nlinarith
     exact absurd (hdense.trans hcard) hlt.not_ge
   have hδle : δ ≤ 1 := le_of_not_gt hδ1
-  -- Choose the window length `M` from Roth's theorem and the constants of the count.
-  obtain ⟨M, hM, hroth⟩ := exists_roth_scale (show 0 < δ / 8 by positivity)
+  obtain ⟨M, hM, hprog⟩ := hscale
   have hMpos : (0 : ℝ) < M := by exact_mod_cast Nat.succ_le_iff.mp hM
   let η : ℝ := δ / 4
   have hη : 0 < η := by positivity
@@ -720,6 +691,7 @@ private lemma numerous_progression_three {δ : ℝ} (hδ : 0 < δ) :
   let c : ℝ := c0 * η / (8 * (M : ℝ) ^ 3)
   have hc0 : 0 < c0 := by
     have hfrac : (δ / 4) * (M : ℝ) ≤ (M : ℝ) / 4 := by nlinarith
+    have hmidpos : 0 < (δ / 4) * (M : ℝ) := by positivity
     exact div_pos (by linarith) (by linarith)
   have hc : 0 < c := by positivity
   let N0 : ℕ := Nat.ceil ((4 * (M : ℝ)) / η)
@@ -745,8 +717,8 @@ private lemma numerous_progression_three {δ : ℝ} (hδ : 0 < δ) :
   have hratio := good_ratio hMpos hδle hcap hPδ hbound
   have hG := (mul_le_mul_of_nonneg_left (div_le_card_windowParams hM hη hηle hscale)
     hc0.le).trans hratio
-  -- Each rich window yields a 3-term progression of `S`.
-  have hdiv := card_filter_div_le_progressionCount (N := N) (R := R) (S := S) hroth hM
+  -- Each rich window yields an `L`-term progression of `S`.
+  have hdiv := card_filter_div_le_progressionCount (N := N) (R := R) (S := S) hL hM hprog
   have hMpow : (M : ℝ) ^ 3 = M * (M * M) := by ring
   calc c * N ^ 2 = c0 * (η * (N : ℝ) ^ 2 / (8 * (M : ℝ))) / (M * M) := by
         dsimp only [c]; rw [hMpow]; ring
@@ -768,7 +740,8 @@ theorem exists_pos_mul_sq_le_progressionCount {L : ℕ} (hL : 3 ≤ L) {δ : ℝ
       S ⊆ range N → δ * (N : ℝ) ≤ (S.card : ℝ) →
       c * (N : ℝ) ^ 2 ≤ (progressionCount L N S : ℝ) := by
   rcases eq_or_lt_of_le hL with rfl | hL
-  · exact numerous_progression_three hδ
+  · exact exists_pos_mul_sq_le_progressionCount_of_dense_progression (by decide) hδ
+      (exists_dense_threeAP_scale (by positivity))
   · exact exists_pos_mul_sq_le_progressionCount_of_four_le hL hδ
 
 end CKMA

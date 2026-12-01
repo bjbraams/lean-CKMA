@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Convex.Uniform
 public import Mathlib.Topology.Algebra.Module.LocallyConvex
 public import Mathlib.LinearAlgebra.FiniteDimensional.Defs
+import Mathlib.Analysis.Convex.PartitionOfUnity
 import Mathlib.Analysis.Normed.Module.RCLike.Real
 import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.LinearAlgebra.FiniteDimensional.Basic
@@ -19,6 +20,7 @@ import Mathlib.Topology.MetricSpace.Pseudo.Basic
 import Mathlib.Topology.MetricSpace.Pseudo.Lemmas
 import Mathlib.Topology.Order.OrderClosed
 import Mathlib.Topology.Sequences
+import Mathlib.Topology.Semicontinuity.Hemicontinuity
 import Mathlib.Topology.UniformSpace.Cauchy
 import TauCeti.AlgebraicTopology.Singular.BrouwerFixedPoint
 import TauCeti.Analysis.Convex.SchauderFixedPoint
@@ -29,7 +31,8 @@ import TauCeti.Analysis.Convex.SchauderFixedPoint
 Brouwer and Schauder concern continuous maps of nonempty convex sets; Schauder assumes a
 closed domain and relatively compact total image rather than boundedness of the domain.
 Kakutani–Fan–Glicksberg allows upper hemicontinuous multifunctions with nonempty closed convex
-values inside a compact convex set in a locally convex Hausdorff space.
+values inside a compact convex set in a locally convex Hausdorff space. Its proof uses Brouwer's
+theorem on the simplex of weights of a finite partition of unity.
 
 The Browder–Göhde–Kirk statement uses uniform convexity and a nonexpansive map on a closed
 bounded convex set; compactness of the map is not required. Sources: GAPS 35.12, 35.13, 35.15, and
@@ -154,6 +157,73 @@ theorem exists_fixedPoint_schauder {E : Type*} [NormedAddCommGroup E] [NormedSpa
     TauCeti.schauderFixedPoint_closedConvex hclosed hc hne ⟨T, hT⟩ himage
   exact ⟨x, hx⟩
 
+/-- A finite partition of unity on a convex set defines a self-map by averaging
+specified points of the set. Its fixed point is obtained by applying Brouwer on the simplex
+of weights. -/
+private theorem exists_fixedPoint_partitionOfUnity {E ι : Type*} [AddCommGroup E] [Module ℝ E]
+    [TopologicalSpace E] [IsTopologicalAddGroup E] [ContinuousSMul ℝ E] [Fintype ι] [Nonempty ι]
+    {C : Set E} (hc : Convex ℝ C) (y : ι → C) (w : PartitionOfUnity ι C univ) :
+    ∃ x : C, (∑ᶠ i, w i x • (y i : E)) = (x : E) := by
+  classical
+  let S : Set (ι → ℝ) := Set.range (fun t : Convexity.StdSimplex ℝ ι ↦ (t.weights : ι → ℝ))
+  have hS (v : ι → ℝ) : v ∈ S ↔ (∀ i, 0 ≤ v i) ∧ ∑ i, v i = 1 := by
+    dsimp only [S]
+    rw [Convexity.StdSimplex.range_toFun_comp_weights]
+    simp only [mem_inter_iff, mem_iInter, mem_ofPred_eq]
+  have hScompact : IsCompact S :=
+    isCompact_range (continuous_pi fun i ↦ Convexity.StdSimplex.continuous_weights_apply ℝ i)
+  have hSconvex : Convex ℝ S := by
+    intro u hu v hv a b ha hb hab
+    obtain ⟨hu₀, hu₁⟩ := (hS u).mp hu
+    obtain ⟨hv₀, hv₁⟩ := (hS v).mp hv
+    refine (hS _).mpr ⟨fun i ↦ add_nonneg (mul_nonneg ha (hu₀ i)) (mul_nonneg hb (hv₀ i)), ?_⟩
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Finset.sum_add_distrib, ← Finset.mul_sum,
+      hu₁, hv₁, mul_one, hab]
+  let P (v : S) : C := ⟨∑ i, (v : ι → ℝ) i • (y i : E), hc.sum_mem
+    (fun i _ ↦ ((hS v).mp v.2).1 i) ((hS v).mp v.2).2 (fun i _ ↦ (y i).2)⟩
+  have hP : Continuous P :=
+    (continuous_finsetSum _ fun i _ ↦ ((continuous_apply i).comp continuous_subtype_val).smul
+      continuous_const).subtype_mk _
+  let F (v : S) : S := ⟨fun i ↦ w i (P v), (hS _).mpr
+    ⟨fun i ↦ w.nonneg i _, by
+      simpa only [finsum_eq_sum_of_fintype] using w.sum_eq_one (mem_univ _)⟩⟩
+  have hF : Continuous F :=
+    (continuous_pi fun i ↦ (w i).continuous.comp hP).subtype_mk _
+  -- Transfer the fixed-point problem to the standard simplex, where TauCeti's Brouwer theorem
+  -- applies via `exists_fixedPoint_brouwer`.
+  obtain ⟨v, hv⟩ := exists_fixedPoint_brouwer (Set.range_nonempty _) hScompact hSconvex F hF
+  refine ⟨P v, ?_⟩
+  rw [finsum_eq_sum_of_fintype]
+  exact Finset.sum_congr rfl fun i _ ↦ congrArg (fun u : S ↦ (u : ι → ℝ) i • (y i : E)) hv
+
+open scoped Uniformity in
+/-- If the multifunction has no fixed point, one symmetric open entourage suffices to ensure
+that the values at all its neighbors of any point lie together in a convex set excluding
+that point. -/
+private theorem exists_convex_separation_uniformly_of_not_fixedPoint {E : Type*}
+    [AddCommGroup E] [Module ℝ E] [UniformSpace E] [IsTopologicalAddGroup E]
+    [ContinuousConstSMul ℝ E]
+    [LocallyConvexSpace ℝ E] {C : Set E} (hC : IsCompact C)
+    (T : E → Set E) (hT : UpperHemicontinuousOn T C)
+    (hvalues : ∀ x ∈ C, IsClosed (T x) ∧ Convex ℝ (T x)) (hfix : ∀ x ∈ C, x ∉ T x) :
+    ∃ d : SetRel E E, d ∈ 𝓤 E ∧ IsOpen d ∧ SetRel.IsSymm d ∧
+      ∀ x ∈ C, ∃ V : Set E, Convex ℝ V ∧ x ∉ V ∧ ∀ y ∈ d.ball x ∩ C, T y ⊆ V := by
+  choose U V hU hV _ hVc hxU hTV hUV using
+    fun x : C ↦ exists_open_convex_of_notMem (hfix x x.2) (hvalues x x.2).2 (hvalues x x.2).1
+  let W (x : E) (hx : x ∈ C) : Set E := U ⟨x, hx⟩ ∩ {y | T y ⊆ V ⟨x, hx⟩}
+  have hW (x : E) (hx : x ∈ C) : W x hx ∈ 𝓝[C] x := inter_mem
+    (mem_nhdsWithin_of_mem_nhds (hU ⟨x, hx⟩ |>.mem_nhds (hxU ⟨x, hx⟩)))
+    (hT.forall_isOpen x hx _ (hV ⟨x, hx⟩) (hTV ⟨x, hx⟩))
+  obtain ⟨D, hD, hcover⟩ := lebesgue_number_lemma_nhdsWithin' hC hW
+  obtain ⟨d, ⟨hd, hdo, hds⟩, hsub⟩ := uniformity_hasBasis_open_symmetric.mem_iff.mp hD
+  refine ⟨d, hd, hdo, hds, fun x hx ↦ ?_⟩
+  obtain ⟨z, hz⟩ := hcover x hx
+  have hnear : d.ball x ∩ C ⊆ W z z.2 :=
+    (inter_subset_inter_left C (SetRel.ball_mono hsub x)).trans hz
+  exact ⟨V z, hVc z,
+    fun hxV ↦ Set.disjoint_left.1 (hUV z) (hnear ⟨refl_mem_uniformity hd, hx⟩).1 hxV,
+    fun _ hy ↦ (hnear hy).2⟩
+
 /-- **35.15**: Kakutani–Fan–Glicksberg for compact convex subsets of locally convex spaces.
 The multifunction is defined on the ambient space but only its restriction to `C` is constrained. -/
 theorem exists_fixedPoint_kakutani {E : Type*} [AddCommGroup E] [Module ℝ E]
@@ -163,7 +233,36 @@ theorem exists_fixedPoint_kakutani {E : Type*} [AddCommGroup E] [Module ℝ E]
     (T : E → Set E) (hT : UpperHemicontinuousOn T C)
     (hvalues : ∀ x ∈ C, (T x).Nonempty ∧ IsClosed (T x) ∧ Convex ℝ (T x) ∧ T x ⊆ C) :
     ∃ x ∈ C, x ∈ T x := by
-  sorry
+  classical
+  by_contra! hfix
+  let : UniformSpace E := IsTopologicalAddGroup.rightUniformSpace E
+  let : CompactSpace C := isCompact_iff_compactSpace.mp hC
+  obtain ⟨d, hd, hdo, hds, hsep⟩ := exists_convex_separation_uniformly_of_not_fixedPoint hC T hT
+    (fun x hx ↦ ⟨(hvalues x hx).2.1, (hvalues x hx).2.2.1⟩) hfix
+  let U (i : C) : Set E := d.ball i
+  have hU (i : C) : IsOpen (U i) := UniformSpace.isOpen_ball _ hdo
+  obtain ⟨J, hJ⟩ := hC.elim_finite_subcover U hU fun x hx ↦
+    mem_iUnion.mpr ⟨⟨x, hx⟩, refl_mem_uniformity hd⟩
+  let V (i : J) : Set C := Subtype.val ⁻¹' U i
+  have hV (x : C) : ∃ i : J, x ∈ V i := by
+    obtain ⟨i, hi, hxi⟩ := mem_iUnion₂.mp (hJ x.2)
+    exact ⟨⟨i, hi⟩, hxi⟩
+  have : Nonempty J := by
+    obtain ⟨x, hx⟩ := hne
+    obtain ⟨i, _⟩ := hV ⟨x, hx⟩
+    exact ⟨i⟩
+  obtain ⟨w, hw⟩ := PartitionOfUnity.exists_isSubordinate_of_locallyFinite isClosed_univ V
+    (fun i ↦ (hU i).preimage continuous_subtype_val) (locallyFinite_of_finite _)
+    (fun x _ ↦ mem_iUnion.mpr (hV x))
+  choose y hy using fun i : J ↦ (hvalues (i : C) (i : C).2).1
+  let Y (i : J) : C := ⟨y i, (hvalues (i : C) (i : C).2).2.2.2 (hy i)⟩
+  obtain ⟨x, hx⟩ := exists_fixedPoint_partitionOfUnity hc Y w
+  obtain ⟨Q, hQc, hxQ, hQ⟩ := hsep x x.2
+  apply hxQ
+  rw [← hx]
+  refine w.finsum_smul_mem_convex (g := fun i _ ↦ (Y i : E)) (mem_univ x) (fun i hi ↦ ?_) hQc
+  have hxi : x ∈ V i := hw i (subset_tsupport _ hi)
+  exact hQ _ ⟨hds.symm _ _ hxi, (i : C).2⟩ (hy i)
 
 /-- **35.21**: Browder–Göhde–Kirk requires uniform convexity of the Banach space,
 not compactness of the nonexpansive map. -/

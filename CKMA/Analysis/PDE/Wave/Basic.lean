@@ -394,6 +394,25 @@ private theorem waveResidualCLM_eq_zero {d : ℕ} {c T : ℝ} (hT : 0 ≤ T)
   ext w
   simpa using hsub (by simp)
 
+/-- The integrated weak velocity equation can be tested against any Sobolev position.
+The weak gradient is moved through the time integral of the clamped position. -/
+theorem IsWaveEnergySolution.integrated_weak_eq {d : ℕ} {c T : ℝ} (hT : 0 ≤ T)
+    {u₀ : WavePositionSpace d} {v₀ : WaveVelocitySpace d} {f : ℝ → WaveVelocitySpace d}
+    {uv : C(Set.Icc (0 : ℝ) T, WavePositionSpace d) ×
+      C(Set.Icc (0 : ℝ) T, WaveVelocitySpace d)}
+    (huv : IsWaveEnergySolution c T u₀ v₀ f uv) (hf : IntegrableOn f (Set.Icc (0 : ℝ) T))
+    (t : Set.Icc (0 : ℝ) T) (w : WavePositionSpace d) :
+    ⟪uv.2 t, W1p.value w⟫_ℝ +
+        c ^ 2 * ⟪W1p.gradient (∫ s in (0 : ℝ)..t.1, uv.1 (Set.projIcc 0 T hT s)),
+          W1p.gradient w⟫_ℝ =
+      ⟪v₀ + ∫ s in (0 : ℝ)..t.1, f s, W1p.value w⟫_ℝ := by
+  have hw := DFunLike.congr_fun (waveResidualCLM_eq_zero hT u₀ v₀ hf uv huv t) w
+  rw [waveResidualCLM_apply, zero_apply, ← gradient_integratedPosition] at hw
+  rw [inner_add_left]
+  change ⟪uv.2 t, W1p.value w⟫_ℝ +
+    c ^ 2 * ⟪W1p.gradient (integratedPosition hT uv.1 t.1), W1p.gradient w⟫_ℝ = _
+  linarith
+
 /-- Cancel the shared initial velocity and forcing in two integrated scalar identities. -/
 private theorem wave_scalar_sub_cancel (a b p q r s : ℝ) (ha : a - p - q + r = 0)
     (hb : b - p - q + s = 0) : (a - b) + (r - s) = 0 := by

@@ -11,6 +11,9 @@ public import Mathlib.LinearAlgebra.FiniteDimensional.Defs
 public import Mathlib.Algebra.MvPolynomial.Eval
 public import TauCeti.Analysis.Complex.PolynomialHull.Basic
 public import TauCeti.RingTheory.Polynomial.Monic.OfCoeff
+import CKMA.Analysis.ComplexGeometry.CompactHole
+import CKMA.Analysis.ComplexGeometry.SeparateHolomorphy
+import TauCeti.Analysis.Complex.CauchyIntegralPolydisc
 import TauCeti.Analysis.Complex.Weierstrass
 import TauCeti.Geometry.Manifold.Complex.StructureSheaf.Weierstrass
 
@@ -24,7 +27,9 @@ point `(x₀, w₀)` of `E × ℂ`, with `E` a finite-dimensional complex normed
 uniqueness of the resulting germs. Polynomially convex compact sets admit Oka–Weil approximation
 by multivariate polynomials.
 
-The Weierstrass proofs use TauCeti's local analytic existence theorems
+The separate-holomorphy theorem uses the Baire and fiber estimates in
+`CKMA.Analysis.ComplexGeometry.SeparateHolomorphy`. The compact-hole extension uses the Ehrenpreis construction in
+`CKMA.Analysis.ComplexGeometry.CompactHole`. The Weierstrass proofs use TauCeti's local analytic existence theorems
 `AnalyticAt.exists_weierstrassPreparation` and `AnalyticAt.exists_weierstrassDivision_monicOfCoeff`
 and the germ uniqueness theorems from its holomorphic structure sheaf. Distinguished polynomials
 are TauCeti's `TauCeti.Polynomial.monicOfCoeff`, and polynomial hulls and polynomial convexity are
@@ -55,7 +60,7 @@ noncomputable section
 
 namespace CKMA
 
-open Filter Topology
+open Filter Function Set Topology
 open scoped BigOperators
 
 /-- Separate holomorphy on a coordinate domain: holomorphy in each coordinate with the others
@@ -77,17 +82,99 @@ open subset of `ℂ^ι`, `ι` finite, is holomorphic. The case of empty `ι` is 
 theorem IsSeparatelyHolomorphicOn.differentiableOn {ι : Type*} [Fintype ι] [DecidableEq ι]
     {Ω : Set (ι → ℂ)} {f : (ι → ℂ) → ℂ} (hf : IsSeparatelyHolomorphicOn f Ω) (hΩ : IsOpen Ω) :
     DifferentiableOn ℂ f Ω := by
-  sorry
+  apply (analyticOnNhd_of_separately_analytic hΩ ?_).differentiableOn
+  intro z hz j
+  let V := (Function.update z j) ⁻¹' Ω
+  have hV : IsOpen V := hΩ.preimage (continuous_const.update j continuous_id)
+  have hzV : z j ∈ V := by simpa only [V, mem_preimage, update_eq_self] using hz
+  have hd : DifferentiableOn ℂ (fun w ↦ f (Function.update z j w)) V := by
+    intro w hw
+    have h := hf (Function.update z j w) hw j
+    rw [update_self] at h
+    simpa only [update_idem] using h.differentiableWithinAt (s := V)
+  exact hd.analyticAt (hV.mem_nhds hzV)
+
+/-- Two holomorphic maps on an open set that agree off a compact subset agree everywhere on the
+open set. Extend their difference by zero and use the identity principle on the ambient space. -/
+private theorem eqOn_of_eqOn_sdiff_isCompact {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
+    [FiniteDimensional ℂ E] [Nontrivial E] {D K : Set E} {f g : E → ℂ}
+    (hD : IsOpen D) (hK : IsCompact K) (hKD : K ⊆ D)
+    (hf : DifferentiableOn ℂ f D) (hg : DifferentiableOn ℂ g D)
+    (heq : EqOn f g (D \ K)) : EqOn f g D := by
+  let H : E → ℂ := K.indicator (f - g)
+  have hH : DifferentiableOn ℂ H univ := by
+    intro x _
+    apply DifferentiableAt.differentiableWithinAt
+    by_cases hx : x ∈ D
+    · refine (((hf.sub hg).differentiableAt (hD.mem_nhds hx)).congr_of_eventuallyEq ?_)
+      filter_upwards [hD.mem_nhds hx] with y hy
+      by_cases hyK : y ∈ K
+      · exact indicator_of_mem hyK _
+      · simp [H, hyK, Pi.sub_apply, heq (show y ∈ D \ K from ⟨hy, hyK⟩)]
+    · refine (differentiableAt_const (c := (0 : ℂ))).congr_of_eventuallyEq ?_
+      filter_upwards [hK.isClosed.isOpen_compl.mem_nhds (show x ∉ K from fun hk ↦ hx (hKD hk))]
+        with y hy
+      exact indicator_of_notMem hy _
+  have hKuniv : K ≠ univ := fun h ↦ NoncompactSpace.noncompact_univ (h ▸ hK)
+  obtain ⟨x, hx⟩ := ssubset_univ_iff_nonempty_compl.mp
+    (Set.ssubset_iff_subset_ne.mpr ⟨subset_univ K, hKuniv⟩)
+  have hH0 : EqOn H (fun _ ↦ 0) univ := by
+    refine (hH.analyticOnNhd_of_finiteDimensional isOpen_univ).eqOn_of_preconnected_of_eventuallyEq
+      analyticOnNhd_const isPreconnected_univ (mem_univ x) ?_
+    filter_upwards [hK.isClosed.isOpen_compl.mem_nhds hx] with y hy
+    exact indicator_of_notMem hy _
+  intro y hy
+  by_cases hyK : y ∈ K
+  · have h := hH0 (mem_univ y)
+    simpa only [H, indicator_of_mem hyK, Pi.sub_apply, sub_eq_zero] using h
+  · exact heq ⟨hy, hyK⟩
 
 /-- **45.5**: extension across a compact hole in dimension at least two.
-Uniqueness is equality on the domain, not equality of arbitrary functions outside it.
-Connectedness of `Ω` follows from that of `Ω \ K`, since no component of `Ω` lies in `K`. -/
+The resulting function is unique on the original domain. -/
 theorem hartogs_extension {n : ℕ} (hn : 2 ≤ n) {Ω K : Set (Fin n → ℂ)}
     (hΩ : IsOpen Ω) (hK : IsCompact K) (hKΩ : K ⊆ Ω) (hcomp : IsConnected (Ω \ K))
     {f : (Fin n → ℂ) → ℂ} (hf : DifferentiableOn ℂ f (Ω \ K)) :
     ∃ F : (Fin n → ℂ) → ℂ, DifferentiableOn ℂ F Ω ∧ Set.EqOn F f (Ω \ K) ∧
       ∀ G : (Fin n → ℂ) → ℂ, DifferentiableOn ℂ G Ω → Set.EqOn G f (Ω \ K) → Set.EqOn G F Ω := by
-  sorry
+  let m := n - 1
+  have hm : 0 < m := by dsimp [m]; omega
+  have : Nonempty (Fin m) := ⟨⟨0, hm⟩⟩
+  have : Nonempty (Fin n) := ⟨⟨0, by omega⟩⟩
+  have hfin : Module.finrank ℂ (Fin n → ℂ) = Module.finrank ℂ ((Fin m → ℂ) × ℂ) := by
+    rw [Module.finrank_prod, Module.finrank_fin_fun, Module.finrank_fin_fun, Module.finrank_self]
+    dsimp [m]
+    omega
+  let L : (Fin n → ℂ) ≃L[ℂ] (Fin m → ℂ) × ℂ := ContinuousLinearEquiv.ofFinrankEq hfin
+  let D := L.symm ⁻¹' Ω
+  let S := L.symm ⁻¹' K
+  have himage (s : Set (Fin n → ℂ)) : L.symm ⁻¹' s = L '' s :=
+    (L.toEquiv.image_eq_preimage_symm s).symm
+  have hD : IsOpen D := hΩ.preimage L.symm.continuous
+  have hS : IsCompact S := by
+    dsimp only [S]
+    rw [himage]
+    exact hK.image L.continuous
+  have hDS : D \ S = L '' (Ω \ K) := by
+    rw [← himage, preimage_sdiff]
+  have hconn : IsPreconnected (D \ S) := by
+    rw [hDS]
+    exact hcomp.isPreconnected.image L L.continuous.continuousOn
+  have hSD : S ⊆ D := preimage_mono hKΩ
+  have hfa := hf.analyticOnNhd_of_finiteDimensional (hΩ.sdiff hK.isClosed)
+  have hf' : AnalyticOnNhd ℂ (f ∘ L.symm) (D \ S) :=
+    hfa.comp (L.symm.toContinuousLinearMap.analyticOnNhd _) fun _ hz ↦ hz
+  obtain ⟨g, hg, hgeq⟩ := exists_analyticOnNhd_eqOn_sdiff_of_isCompact_prod hD hS hSD hconn hf'
+  have hgΩ : DifferentiableOn ℂ (g ∘ L) Ω := by
+    refine hg.differentiableOn.comp L.differentiable.differentiableOn fun z hz ↦ ?_
+    simpa only [D, mem_preimage, L.symm_apply_apply] using hz
+  have hgf : EqOn (g ∘ L) f (Ω \ K) := by
+    intro z hz
+    have hz' : L z ∈ D \ S := by
+      rw [hDS]
+      exact mem_image_of_mem _ hz
+    simpa only [Function.comp_apply, L.symm_apply_apply] using hgeq hz'
+  refine ⟨g ∘ L, hgΩ, hgf, fun G hG hGf ↦ ?_⟩
+  exact eqOn_of_eqOn_sdiff_isCompact hΩ hK hKΩ hG hgΩ (hGf.trans hgf.symm)
 
 section Weierstrass
 

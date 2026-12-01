@@ -276,10 +276,11 @@ sector about that ray with at most exponential growth there.
   factorial coefficient bounds. Continuation and growth are additional
   requirements for summability.
 * **45. Borel–Laplace theorem.** Under the stated continuation and
-  exponential-growth conditions, rotation of the admissible Laplace
-  ray gives a holomorphic sum for small $z$ in a sector centered
-  at $\theta$ of opening greater than $\pi$. It has the original
-  Gevrey-one expansion on proper subsectors.
+  exponential-growth conditions in a Borel sector of opening $\beta$,
+  rotating the Laplace ray gives a holomorphic sum for small $z$ in
+  each centered sector of opening strictly between $\pi$ and
+  $\pi+\beta$. The radius may depend on the opening. The sum has the
+  original Gevrey-one expansion on proper subsectors.
 * **46. Product and convolution.** For series with zero constant
   terms, $\mathcal B(\widehat f\widehat g)=
   \mathcal B\widehat f*\mathcal B\widehat g$.

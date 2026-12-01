@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 public import Mathlib.MeasureTheory.Function.L2Space
+public import Mathlib.RingTheory.Binomial
 public import CKMA.Analysis.Complex.Bergman.Polar
 
 import Mathlib.Analysis.Analytic.Binomial
@@ -415,6 +416,18 @@ private lemma bergmanKernelCoeff {α : ℝ} (hα : -1 < α) (n : ℕ) :
   have hfact : (n.factorial : ℂ) ≠ 0 := by exact_mod_cast n.factorial_ne_zero
   field_simp [hposG, hposn, hfact]
   norm_cast
+
+/-- The normalized monomial square weight is reciprocal to the binomial series coefficient. -/
+theorem bergmanMonomialNormSq_mul_multichoose {α : ℝ} (hα : -1 < α) (n : ℕ) :
+    bergmanMonomialNormSq α n * Ring.multichoose (α + 2) n = 1 := by
+  apply Complex.ofReal_injective
+  simp only [Complex.ofReal_mul, Complex.ofReal_one]
+  have hcoeff := Ring.map_multichoose Complex.ofRealHom (α + 2) n
+  have hshift : (↑(α + 2) : ℂ) + n - 1 = (α : ℂ) + n + 1 := by push_cast; ring
+  rw [show Complex.ofReal (Ring.multichoose (α + 2) n) =
+    Ring.multichoose (Complex.ofReal (α + 2)) n from hcoeff, Ring.multichoose_eq, hshift,
+    bergmanKernelCoeff hα n, mul_inv_cancel₀]
+  exact Complex.ofReal_ne_zero.mpr (bergmanMonomialNormSq_ne_zero hα n)
 
 /-- `cₙ₊₁ = cₙ · (n+1) / (n+α+2)`. -/
 private lemma bergmanMonomialNormSq_succ {α : ℝ} (hα : -1 < α) (n : ℕ) :

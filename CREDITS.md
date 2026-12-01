@@ -52,6 +52,69 @@ local identifications and proof ingredients include:
   Newtonian capacity uses `IsCompact.elim_directed_family_closed` for continuity from
   above on compact sets.
 
+- Frostman's lemma uses Mathlib's finite Vitali selection to compare ordinary and
+  weighted ball covers. Hahn–Banach extends the covering gauge on constants, and
+  Riesz–Markov–Kakutani gives the supported probability. Urysohn cutoffs give
+  its ball bounds.
+- The hard-sphere Boltzmann identity uses Mathlib's
+  `MeasureTheory.Measure.measurePreserving_homeomorphUnitSphereProd`,
+  measure-preserving shears and Bochner Fubini.
+- Stable sparse recovery uses polarization, successive largest-coordinate blocks
+  and the coordinate-sum consequence of basis-pursuit minimality.
+- Kadec's Riesz basis theorem uses a coefficient majorant for the angular
+  oscillator series in powers of sine, Mathlib's character orthogonality and
+  TauCeti's interval Fourier uniqueness.
+- Superreflexive renorming combines finite midpoint-tree height bounds, convex
+  envelopes of height functions and a gauge. The height-function construction follows
+  Grelier and Raja, *On uniformly convex functions*, §4 and §7. Ultrafilter norms
+  transfer finite trees to reflexive spaces, and duality gives the smooth renorming.
+  The reverse implications use TauCeti's triangular arrays, finite representability,
+  and dyadic averaging of vectors or dual functionals.
+- James weak compactness uses weak-star bidual closure, a triangular array,
+  Pryce stabilized subsequences and a geometrically convergent functional series.
+
+- Hamburger Carleman uniqueness applies a finite derivative-envelope version of
+  Bang's first-crossing argument, using the local formalization of Carleman's inequality
+  and Mathlib's characteristic-function derivatives. Stieltjes uniqueness uses symmetric
+  square-root pushforwards. For the quasianalyticity argument, see Nazarov, Sodin, and
+  Volberg, *Lower bounds for quasianalytic functions, I*, Math. Scand. 95 (2004), §2.
+- Amenability of closed subgroups combines positive normalized Haar averages
+  along the subgroup with TauCeti's invariant mean on ambient Haar `L∞`.
+  Sigma-compact open subgroups and their open double cosets supply the local cutoffs.
+- Hamburger and Stieltjes moment existence use the M. Riesz extension theorem and
+  the Riesz–Markov–Kakutani representation theorem. Favard's proof uses Mathlib's
+  polynomial sequence basis and finitely supported linear combinations.
+- Airy's oscillatory integral adapts the primitive and rotated arc estimates from
+  `DLMF.Airy.IntegralRepresentations.Oscillatory` in lean-DLMF by Bastiaan J. Braams.
+  The two decaying rays solve the Airy ODE by Mathlib's parametric integration
+  theorem, and the initial values follow from Euler integration and Gamma reflection.
+- The Hardy H∞ boundary proof uses Parseval for radial differences, Poisson
+  reconstruction, and Mathlib's differentiation theorem at Lebesgue points.
+  At finite positive exponents, the argument constructs a harmonic majorant
+  with TauCeti's Poisson and Herglotz results, then uses a bounded holomorphic
+  multiplier and uniform integrability of the radial powers.
+- Müntz–Szász uses Mathlib's Lagrange interpolation for a partial-fraction
+  identity, Euler power integrals for the finite-dimensional squared error, and
+  Stone–Weierstrass for the uniform closure.
+- The sharp Markov bound combines an angular zero count with sign estimates for
+  the derivatives of Lagrange polynomials at Chebyshev extrema. Attainment uses
+  Mathlib's Chebyshev extremal and derivative theorems.
+- Polynomial approximation of absolute value uses Mathlib's Fourier convergence
+  for summable coefficients and its Chebyshev cosine formula. A modulated Fejér
+  kernel gives the lower bound by annihilating the admissible polynomials.
+- Newman's rational upper bound uses a product with repeated geometric nodes.
+  The lower bound factors the symmetrized polynomial over the complex numbers
+  and uses a scale-invariant integral estimate for each logarithmic factor.
+- The focusing NLS virial identity uses Mathlib's differentiation under the
+  integral, directional integration by parts and the differentiability of norm powers.
+- Borel–Ritt realization uses Mathlib's locally uniform limit theorem for
+  factorial-majorized holomorphic series.
+- Schatten Hölder uses Mathlib's norm-determinant API on finite-dimensional compressions.
+  Product bounds for singular-value prefixes imply power-sum majorization and scalar Hölder.
+- The Bergman integral bound uses Mathlib's weighted Hölder estimates and Tonelli
+  with a weighted Schur bound. The ball kernel estimate uses the invariant
+  distance under ball automorphisms and radial integration.
+
 ## TauCeti interfaces and proof provenance
 
 Atkinson's theorem is the Tau Ceti contributors'
@@ -73,9 +136,39 @@ Other imported infrastructure includes:
   The imported semigroup sources credit mrdouglasny/hille-yosida.
   The Trotter–Kato proof uses the generator resolvent's Laplace representation and
   Hille–Yosida bound, and compares orbits through TauCeti's inhomogeneous Cauchy
-  problem and Duhamel formula.
+  problem and Duhamel formula. Chernoff's formula adds the Poisson-series estimate
+  for bounded-generator semigroups constructed by
+  `StronglyContinuousSemigroup.ofBounded`.
+- Gearhart–Prüss uses TauCeti's `StronglyContinuousSemigroup.resolvent_complexGenerator_apply`
+  and Hilbert-valued Plancherel via `Integrable.coeFn_fourier_toLp`.
+- Sectoriality and bounded analytic generation use Mathlib's contour integration
+  and differentiation under the integral, with TauCeti's analytic and Laplace
+  resolvent theorems.
+- Balakrishnan's integral uses TauCeti's
+  `LinearPMap.analyticOnNhd_resolvent`, resolvent commutation and inverse laws,
+  and Mathlib's real-power integrability and graph closure.
+- Spectral mapping uses Mathlib's Gelfand theory and Bochner fundamental theorem of calculus
+  together with TauCeti's generator orbit derivative, resolvent intertwining and spectral
+  mapping.
+- Reflexive Arendt–Batty–Lyubich–Vũ stability uses the completion for the orbit
+  limsup seminorm, an imaginary-axis resolvent estimate for isometric semigroups,
+  and Abel averages in the weakly compact reflexive ball.
+- Real Floquet factorization descends the sum of conjugate logarithms using TauCeti's
+  normed-space complexification.
+- The first representation theorem and Friedrichs extension use
+  `ContinuousLinearMap.isSelfAdjoint_inverse_toPMap_top` and
+  `LinearPMap.isSelfAdjoint_perturb_bounded` from TauCeti's
+  `LinearPMap/Inverse.lean` and `LinearPMap/Constructions.lean`.
 - The real Grothendieck inequality uses `Matrix.abs_sum_sum_mul_inner_le_eight_mul`
   from `TauCeti/Analysis/Matrix/Grothendieck.lean`.
+- Dvoretzky's theorem uses TauCeti's John ellipsoid decomposition and Gaussian
+  Poincaré inequality, with a Gaussian mean lower bound and a finite covering
+  of the sphere in the prescribed Euclidean dimension.
+- The real Kwapień theorem compares Rademacher and Gaussian moments using
+  TauCeti's Gaussian-sum theory. Separation of finite-dimensional convex hulls
+  and compactness give an equivalent Hilbert norm.
+- The real Rosenthal theorem uses a Galvin selection argument for finite labels
+  and bounded dual functionals to give the two-sided `ℓ¹` estimates.
 - The forward implication of Kwapień's theorem uses the Hilbert-space type and cotype
   lemmas and their transport across continuous linear equivalences in
   `TauCeti/Analysis/Normed/Module/RademacherSum/TypeCotype.lean`.
@@ -86,7 +179,74 @@ Other imported infrastructure includes:
   countable projective limits from `MeasureTheory.Measure.ProjectiveLimit.Countable`.
 - Weak derivatives and the actual `W1p` value/gradient projections; total variation,
   perimeter, maximal functions, the Euclidean fundamental solution and Perron envelopes.
+- Newtonian capacitability applies TauCeti's
+  `IsChoquetCapacity.analyticSet_eq_biSup_isCompact` to the capacity obtained by
+  intersecting with each compact member of an exhaustion.
+- The Hopf–Lax supersolution inequality uses TauCeti's supporting-slope theorem
+  `ConvexOn.exists_forall_add_inner_le`.
+- Kružkov uniqueness uses doubling of variables, spacetime mollification and an
+  expanding-cone form of the Kato inequality. The initial-trace step uses
+  TauCeti's distributional mean-zero primitive.
+- Nonendpoint Strichartz uses TauCeti's mixed-norm estimate. Spatial
+  `L∞` in dimension one follows through finite-measure restrictions and
+  the limit of finite spatial exponents.
+- Sobolev quasicontinuity uses TauCeti's smooth-test density
+  `W1p.denseRange_ofTestFunctionₗ_top`, smooth transition derivative estimates and
+  `eLpNorm_normed_convolution_le`.
+- The Bourgain–Brezis–Mironescu limit uses TauCeti's `W1p` difference-quotient
+  estimates and smooth-test density, with Mathlib's polar integration and dominated
+  convergence for the radial integrals.
+- Meyers higher integrability uses TauCeti's
+  `exists_setLAverage_enorm_gradient_rpow_le_divergence` after extending the flux
+  identity to `W1p₀` tests by density.
+- The classical interior Hessian estimate uses TauCeti's continuous-coefficient
+  `exists_lpNorm_iteratedGradient_le_of_sum_mul_inner_add_inner_add_mul_eq_of_continuousAt`
+  and the identification of the weak and classical Hessian.
+- The interior Schauder estimate uses TauCeti's scaled Hölder-coefficient
+  Hessian bounds. A mollifier commutator controls the regularity argument,
+  and interior interpolation absorbs the derivative terms of lower order.
+- Viscosity comparison uses sup- and inf-convolution, the Alexandrov expansion
+  theorem and a Jensen contact argument to compare second-order jets.
+- Poincaré–Bendixson uses TauCeti's Jordan-curve construction for two arcs and
+  `IsJordanCurve.notMem_connectedComponentIn_of_locally_eq_line` to order transverse crossings.
+- Mercer expansion uses TauCeti's Kolmogorov feature space, the compact covariance
+  operator, spectral basis and Parseval identity, with Mathlib's Dini convergence.
+- The real-line Wiener theorem uses TauCeti's pointwise representative for
+  convolution and the unit classification in the bounded continuous functions.
+  Mathlib's Gelfand theory applies to the translation bicommutant.
+- The second-kind Bessel proofs use TauCeti's reciprocal-Gamma bounds, Osgood's
+  theorem, and the compact-set uniform convergence of jointly continuous families.
+  Mathlib supplies the first-kind function and Gamma reflection.
+- Karamata's equivalence uses TauCeti's one-sided polynomial approximation and
+  Gamma model measure. The Abelian direction uses Mathlib's Gamma integral and
+  dominated convergence with a dyadic growth estimate.
+- The Sobolev symbol estimate uses TauCeti's `Symbol.hasSobolevExtension_quantizeUniformCLM`
+  and `quantizeSchwartzValue_eq_smul_integral` with physical-frequency Haar rescaling.
+- The quantitative Calderón–Vaillancourt estimate adapts TauCeti's phase-space
+  Cotlar–Stein proof and bounds its dyadic envelopes by the finite derivative
+  seminorm for the physical-frequency convention.
+- The Kakutani–Fan–Glicksberg proof uses Mathlib partitions of unity and TauCeti's
+  `brouwerFixedPoint_compactConvex`.
 - Polydisc Cauchy integration and the analytic interfaces identified in the imports.
+- Hartogs extension across compact holes adapts the cutoff and extension argument of
+  `SeveralComplexVariables.CompactHole` in `lean-SCV` by Bastiaan J. Braams and
+  uses TauCeti's parameter-dependent Cauchy transform.
+- Hartogs separate holomorphy adapts `SeveralComplexVariables.SeparateAnalytic` and its
+  auxiliary estimates in `lean-SCV`, with `ComplexAnalysis.Subharmonic.Submean` from
+  `lean-CA` by Bastiaan J. Braams. It uses TauCeti's Osgood theorem and the
+  parameter-dependent Cauchy integral and coefficient bounds.
+- Grönwall's area theorem and the Koebe arguments adapt the Parseval, injectivity,
+  area and distortion proofs in `lean-CA` by Bastiaan J. Braams. They use
+  TauCeti's disk Cauchy transform, local degree, and holomorphic square roots.
+- Nehari's criterion uses TauCeti's Schwarzian chain rule and the Möbius isometry
+  formula in `TauCeti/Analysis/Complex/Conformal/SchwarzPick/AutomorphismIsometry.lean`.
+- Nevanlinna–Pick uses Mathlib's Schur-complement positivity theorem and disk
+  automorphisms to reduce the interpolation data by one node.
+- The Carleson embedding proof uses the Hardy Poisson majorant, the disjoint-arc
+  covering argument and TauCeti's maximal inequality. Holomorphic kernel tests
+  recover the box bound from the embedding.
+- Carleson interpolation uses finite kernel Gram estimates from the embedding
+  and dual Blaschke products, then Nevanlinna–Pick and Montel's theorem.
 - Weierstrass preparation and division combine the existence theorems in
   `TauCeti/Analysis/Complex/Weierstrass.lean` with germ uniqueness from
   `TauCeti/Geometry/Manifold/Complex/StructureSheaf/Weierstrass.lean`.
@@ -106,7 +266,8 @@ Other imported infrastructure includes:
   Mathlib's `borel_comap` identifies the measurable-space presentations of the dual unit ball.
 - The wave existence proof uses Mathlib's Lax–Milgram theorem for the resolvent and
   TauCeti's Hilbert-space generation, bounded perturbation and Duhamel theorems for the
-  phase-space trajectory.
+  phase-space trajectory. Finite propagation uses the Sobolev Leibniz rule on the
+  time-integrated position difference and a cutoff moving at the wave speed.
 - `exists_fixedPoint_schauder` is `TauCeti.schauderFixedPoint_closedConvex`.
   `exists_fixedPoint_brouwer` is `TauCeti.brouwerFixedPoint_compactConvex`.
 - The squared `L²` identity used for Nash's inequality is
@@ -148,6 +309,104 @@ Imported prerequisites are not counted as completed local targets merely because
 their names exist. The axiom audit includes all transitive dependencies. Local
 bridges and elementary proofs have module-level and declaration-level attribution;
 no upstream package source or dependency pin is modified by this development.
+
+The logarithmic derivative estimate for entire functions adapts the circle-average,
+Poisson–Jensen and two-radius estimates from ProjectVD
+`f79f01e5ee817e2f30145c2fd05cfc9256c11f4d` and the differentiated Poisson representation
+from `256d74cbb08269bb7122fbd08784b6932ae51205`. The higher-order estimate uses
+successive logarithmic derivatives and a single finite-measure exceptional set.
+
+The four-value theorem for entire functions uses a truncated finite-target estimate.
+The counting argument adapts ProjectVD's `MathlibSubmitted/DivisorDeriv.lean`
+and `SMT/ProximityEstimates.lean` at the same revision. The growth estimate uses
+the logarithmic derivative theorem and Poisson comparison.
+
+The Strichartz endpoint proof uses a dyadic Whitney decomposition, bilinear
+decay estimates for separated time intervals and summation over spatial amplitude
+bands. The nonendpoint and endpoint results share the conversion from the unitary
+propagator to the Fourier integral on Schwartz data.
+
+Sanov's lower bound uses TauCeti's empirical strong law and the entropy inequality
+for an event under a tilted product law. The upper bound uses the bounded continuous
+entropy variational formula, Chernoff bounds and compact approximation by exponential
+tightness. TauCeti supplies the finite empirical measures and entropy tensorization
+for two factors. Mathlib supplies Prokhorov compactness.
+
+
+The Great Picard proof uses the Ahlfors–Schwarz argument for an explicit conformal metric on
+the twice-punctured plane. The local Laplacian comparison and the norm-square differentiation
+identities come from TauCeti. The classical metric argument is due to Lars Ahlfors,
+*An extension of Schwarz's lemma* (1938). [DOI](https://doi.org/10.2307/1990065)
+
+Hardy canonical factorization uses Mathlib's Jensen formula, meromorphic normal forms,
+measure differentiation and Radon–Nikodym decomposition. TauCeti supplies the Herglotz
+representation, disk primitives and locally uniform Blaschke products.
+
+The Loewner–Kufarev proof uses Mathlib's Schwarz lemma and almost-everywhere real
+differentiation, TauCeti's conformal inverse and Vitali convergence and CKMA's Koebe distortion
+theorem. The transition maps give a locally uniform time Lipschitz bound and extend the
+equation from a countable dense set to the full disk on a single full-measure time set.
+
+The sharp trigonometric Bernstein inequality uses Marcel Riesz's finite interpolation formula,
+*Eine trigonometrische Interpolationsformel und einige Ungleichungen für Polynome* (1914).
+The inverse estimate uses near-best approximants at successive degree scales. The direct Jackson
+estimate uses a normalized Fejér power and Fourier cancellation of higher differences.
+[DeVore and Lorentz, Constructive Approximation](https://doi.org/10.1007/978-3-662-02888-9)
+and [Jackson's 1912 paper](https://doi.org/10.1090/S0002-9947-1912-1500930-2).
+
+
+The principal-value Hilbert transform uses the Fourier transforms of the Poisson and
+conjugate Poisson kernels, Mathlib's Lebesgue differentiation theorem, and TauCeti's
+L¹ ∩ L² Fourier compatibility, maximal function and skew-adjoint Riesz transform.
+The integrable endpoint uses the local and far decomposition, the weak inequalities for
+the Riesz and Hardy–Littlewood maximal operators, and approximation through compact
+support with the Borel–Cantelli lemma.
+
+Eremenko's escaping-set theorem uses Domínguez's filled-hull argument and the fast-level
+compactification of Rippon and Stallard. TauCeti supplies filled hulls and compact connected
+intersections. Great Picard's omitted-value estimate applies to the holomorphic iterates.
+[Bergweiler et al., The Escaping Set in Transcendental Dynamics](https://doi.org/10.1365/s13291-025-00300-1)
+and [Rippon and Stallard, Fast escaping points of entire functions](https://doi.org/10.1112/plms/pds001).
+
+The Bernstein inequality for 0 < p < 1 uses Arestov's Mahler-measure argument, a
+complex polynomial centered at its middle coefficient, and a factorwise comparison
+on the exterior after reflection across the unit circle.
+[Erdélyi, Arestov’s theorems on Bernstein’s inequality](https://doi.org/10.1016/j.jat.2019.105323).
+
+The planar Leray–Hopf estimates use the planar Sobolev inequality from TauCeti.
+Solenoidal approximation uses smoothing, planar stream functions and the critical
+Sobolev–Poincaré inequality on expanding balls. The convection cancellation passes
+to that approximation by the L⁴ × L² × L⁴ bound.
+
+
+For resolutive continuous boundary data, Armitage–Gardiner, *Classical Potential Theory*,
+Theorem 6.4.1 (p. 172), obtains harmonic measure by representing the positive Perron
+functional. The Lean proof derives linearity from Poisson comparison and polar integration
+in TauCeti and uses Mathlib's Riesz–Markov theorem for the representation.
+
+The interval Varnavides bound uses the averaging principle of Tao–Vu,
+*Additive Combinatorics*, §10.1 (pp. 373–375), with Mathlib's Roth theorem supplying
+the fixed progression scale at length three.
+
+The convex case of Mergelyan approximation uses inward dilations and TauCeti's polynomial
+Runge theorem. See Gamelin, *Complex Analysis*, Chapter XIII, §1 (p. 344).
+
+The sectorial Borel–Laplace statement follows the raywise domains in Loday-Richaud,
+*Divergent Series, Summability and Resurgence II*, Proposition 5.3.7 and Definition 5.3.8
+(pp. 152–154).
+
+For polynomial Julia sets, the omitted-value estimate from Great Picard controls iterates
+on a neighborhood disjoint from a backward orbit. The boundary connectedness equivalence
+uses TauCeti's Janiszewski second theorem.
+
+The upper Fock sampling inequality uses a local holomorphic twist, TauCeti's sub-mean
+inequality on disks and disjoint sampling balls.
+
+
+One-ray Borel–Laplace summation uses dominated differentiation and the first exponential
+moment on the decay domain. The first-order remainder uses a positive cosine lower
+bound on each closed centered subsector.
+[Balser, From Divergent Power Series to Analytic Functions](https://doi.org/10.1007/BFb0073564).
 
 ## Proof interfaces
 

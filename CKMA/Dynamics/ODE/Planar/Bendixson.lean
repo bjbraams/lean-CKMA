@@ -10,6 +10,8 @@ public import Mathlib.Analysis.Calculus.ContDiff.Defs
 public import Mathlib.Dynamics.OmegaLimit
 
 import CKMA.Dynamics.ODE.Planar.Basic
+import CKMA.Dynamics.ODE.Planar.Bendixson.CrossingOrder
+import Mathlib.Analysis.Convex.PathConnected
 
 /-!
 # Poincaré–Bendixson for a planar flow
@@ -36,6 +38,45 @@ namespace CKMA
 
 open Filter Metric Set Topology
 
+section CrossingOrder
+
+open Complex Function
+
+/-- Any repeated value of a normalized orbit induces a period equal to the time difference. -/
+private theorem periodic_div_sub_orbit_of_eq {φ : Flow ℝ ℂ} {a b x : ℂ} (hab : a ≠ b)
+    {u v : ℝ}
+    (heq : (φ u x - a) / (b - a) = (φ v x - a) / (b - a)) :
+    Periodic (fun t ↦ (φ t x - a) / (b - a)) (v - u) := by
+  have h := congrArg (· * (b - a)) heq
+  simp only [div_mul_cancel₀ _ (sub_ne_zero.mpr hab.symm)] at h
+  have he : φ u x = φ v x := by linear_combination h
+  have hshift := congrArg (φ (-u)) he
+  rw [← φ.map_add, ← φ.map_add, neg_add_cancel, φ.map_zero_apply] at hshift
+  have hper : φ (v - u) x = x := by simpa only [sub_eq_add_neg, add_comm v (-u)] using hshift.symm
+  intro t
+  simp only [φ.map_add, hper]
+
+/-- The line parameter respects affine interpolation. -/
+private theorem lineParam_add_smul_sub (a b u v : ℂ) (r : ℝ) :
+    lineParam a b (u + r • (v - u)) =
+      lineParam a b u + r * (lineParam a b v - lineParam a b u) := by
+  have h : (u + r • (v - u) - a) / (b - a) =
+      (u - a) / (b - a) + (r : ℂ) * ((v - a) / (b - a) - (u - a) / (b - a)) := by
+    simp only [Complex.real_smul, div_eq_mul_inv]
+    ring
+  simp only [lineParam_def, h, add_re, mul_re, sub_re, ofReal_re, ofReal_im, zero_mul, sub_zero]
+
+/-- If the two endpoints have strictly ordered line parameters, every interior point has
+strictly intermediate parameter. -/
+private theorem lineParam_mem_Ioo_of_mem_openSegment_of_lt {a b u v z : ℂ}
+    (huv : lineParam a b u < lineParam a b v) (hz : z ∈ openSegment ℝ u v) :
+    lineParam a b z ∈ Ioo (lineParam a b u) (lineParam a b v) := by
+  rw [openSegment_eq_image'] at hz
+  obtain ⟨r, hr, rfl⟩ := hz
+  rw [lineParam_add_smul_sub]
+  exact ⟨by linarith [mul_pos hr.1 (sub_pos.mpr huv)],
+    by linarith [mul_pos (sub_pos.mpr hr.2) (sub_pos.mpr huv)]⟩
+
 /-- Successive crossings of a transverse segment move toward its forward endpoint.
 If the orbit meets the open segment at `t1` and later meets the forward subsegment at
 `t2`, then after `t2` it does not meet the open segment from `a` to that second
@@ -44,7 +85,33 @@ theorem transverse_monotone {φ : Flow ℝ ℂ} {F : ℂ → ℂ} (hgen : HasFlo
     {a b : ℂ} (htr : IsTransverseSegment F a b) {x : ℂ} {t1 t2 : ℝ} (ht : t1 ≤ t2)
     (hx1 : φ t1 x ∈ openSegment ℝ a b) (hx2 : φ t2 x ∈ openSegment ℝ (φ t1 x) b)
     {t : ℝ} (ht' : t2 < t) : φ t x ∉ openSegment ℝ a (φ t2 x) := by
-  sorry
+  intro hx3
+  let γ : ℝ → ℂ := fun u ↦ (φ u x - a) / (b - a)
+  have hc : Continuous fun u : ℝ ↦ φ u x := continuous_id.flow φ continuous_const
+  have hγ : Continuous γ := (hc.sub continuous_const).div_const _
+  have hmem (u : ℝ) : γ u ∈ ofReal '' Icc (0 : ℝ) 1 ↔ φ u x ∈ segment ℝ a b :=
+    (mem_segment_iff_div_sub_mem_realIcc htr.ne).symm
+  have hfin : {u : ℝ | u ∈ Icc t1 t ∧ γ u ∈ ofReal '' Icc (0 : ℝ) 1}.Finite :=
+    (finite_orbit_segment hgen htr x).subset fun u hu ↦ ⟨hu.1, (hmem u).mp hu.2⟩
+  have hx1c := openSegment_subset_segment ℝ a b hx1
+  have hx2c := (convex_segment (𝕜 := ℝ) a b).segment_subset hx1c (right_mem_segment ℝ a b)
+    (openSegment_subset_segment ℝ (φ t1 x) b hx2)
+  have hx3c := (convex_segment (𝕜 := ℝ) a b).segment_subset (left_mem_segment ℝ a b) hx2c
+    (openSegment_subset_segment ℝ a (φ t2 x) hx3)
+  have h1p := lineParam_mem_Ioo_of_mem_openSegment htr.ne hx1
+  have hleft : lineParam a b a = 0 := by rw [lineParam_def, sub_self, zero_div, zero_re]
+  have hright : lineParam a b b = 1 := by
+    rw [lineParam_def, div_self (sub_ne_zero.mpr htr.ne.symm), one_re]
+  have h2p : lineParam a b (φ t2 x) ∈ Ioo (lineParam a b (φ t1 x)) (lineParam a b b) :=
+    lineParam_mem_Ioo_of_mem_openSegment_of_lt (hright.symm ▸ h1p.2) hx2
+  have h2pos : lineParam a b a < lineParam a b (φ t2 x) := hleft ▸ h1p.1.trans h2p.1
+  have h3p := lineParam_mem_Ioo_of_mem_openSegment_of_lt h2pos hx3
+  exact not_lt_of_later_crossing hγ (fun _ _ h ↦ periodic_div_sub_orbit_of_eq htr.ne h)
+    ht ht' hfin
+    (fun u hu ↦ exists_im_sign_of_orbit_mem_segment hgen htr ((hmem u).mp hu))
+    ((hmem t1).mpr hx1c) ((hmem t2).mpr hx2c) ((hmem t).mpr hx3c) h2p.1 h3p.2
+
+end CrossingOrder
 
 /-- An orbit clustering at an interior segment point crosses the segment at arbitrarily
 large times, with the crossing kept inside a prescribed distance of that point. -/

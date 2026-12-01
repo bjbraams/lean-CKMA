@@ -7,15 +7,22 @@ module
 
 public import CKMA.Analysis.Operator.Basic
 
-import TauCeti.Analysis.OperatorIdeal.Family.TraceClass
-import TauCeti.Analysis.InnerProductSpace.Parseval
+import Mathlib.Algebra.BigOperators.Module
+import Mathlib.Analysis.InnerProductSpace.NormDet
 import Mathlib.LinearAlgebra.Eigenspace.ContinuousLinearMap
+import Mathlib.MeasureTheory.Integral.MeanInequalities
+import TauCeti.Analysis.InnerProductSpace.Orthonormal.Family
+import TauCeti.Analysis.InnerProductSpace.Parseval
+import TauCeti.Analysis.OperatorIdeal.ApproximationNumber.EckartYoung
+import TauCeti.Analysis.OperatorIdeal.Family.TraceClass
 
 /-!
 # Schatten products and the Hilbert-space trace
 
 The definitions `CKMA.schattenGauge`, `CKMA.IsTraceClassOperator` and `CKMA.hilbertTrace` are in
-`CKMA.Analysis.Operator.Basic`. The product estimate has constant one at conjugate exponents.
+`CKMA.Analysis.Operator.Basic`. The product estimate follows from a bound on the products of initial approximation numbers.
+It uses norm determinants of finite-dimensional compressions and summation by parts, followed
+by scalar Hölder on the counting measure.
 Trace-class membership gives absolute convergence of the diagonal series in every Hilbert basis,
 independence of the possibly differently indexed basis, and cyclicity `tr (A T) = tr (T A)` for
 `T : H →L K` trace class and `A : K →L H` bounded, the two traces taken on `H` and on `K`.
@@ -59,11 +66,284 @@ variable {𝕜 H K L ι κ : Type*} [RCLike 𝕜]
     [NormedAddCommGroup K] [InnerProductSpace 𝕜 K] [CompleteSpace K]
     [NormedAddCommGroup L] [InnerProductSpace 𝕜 L] [CompleteSpace L]
 
+section SchattenHolder
+
+open MeasureTheory
+
+omit [CompleteSpace K] in
+/-- On a finite-dimensional domain the norm determinant is the product of the approximation
+numbers up to its dimension, with no finite-dimensionality condition on the codomain. -/
+private theorem normDet_eq_prod_singularValue {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E] (T : E →L[𝕜] K) :
+    (T : E →ₗ[𝕜] K).normDet = ∏ i ∈ Finset.range (finrank 𝕜 E), (T.singularValue i : ℝ) := by
+  let W := T.range
+  let A := T.rangeRestrict
+  have hW : FiniteDimensional 𝕜 W := LinearMap.finiteDimensional_range _
+  have hsub : ‖W.subtypeL‖₊ ≤ 1 :=
+    (ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun x ↦ by simp).trans_eq rfl
+  have hproj : ‖W.orthogonalProjectionOnto‖₊ ≤ 1 :=
+    (ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun x ↦ by
+      simpa only [one_mul] using W.norm_orthogonalProjectionOnto_apply_le x).trans_eq rfl
+  have hT : W.subtypeL.comp A = T := rfl
+  have hA : W.orthogonalProjectionOnto.comp T = A := by
+    ext x : 1
+    exact W.orthogonalProjectionOnto_mem_subspace_eq_self (A x)
+  have hs (i : ℕ) : A.singularValue i = T.singularValue i := by
+    refine le_antisymm ?_ ?_
+    · rw [← hA]
+      exact (singularValue_comp_le_left _ _ i).trans (by grw [hproj, one_mul])
+    · nth_rewrite 1 [← hT]
+      exact (singularValue_comp_le_left _ _ i).trans (by grw [hsub, one_mul])
+  calc
+    _ = (A : E →ₗ[𝕜] W).normDet := (LinearMap.normDet_codRestrict _).symm
+    _ = _ := by
+      rw [LinearMap.normDet_eq_prod_singularValues]
+      simp_rw [← singularValue_eq_linearMap_singularValues A, hs]
+
+/-- Restricting to the first `k` right singular vectors attains the corresponding
+product of approximation numbers as the norm determinant. -/
+private theorem exists_normDet_comp_linearIsometry_eq {E F : Type*}
+    [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
+    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] [FiniteDimensional 𝕜 F]
+    (T : E →L[𝕜] F) {k : ℕ} (hk : k ≤ finrank 𝕜 E) :
+    ∃ J : EuclideanSpace 𝕜 (Fin k) →ₗᵢ[𝕜] E,
+      ((T.comp J.toContinuousLinearMap) : EuclideanSpace 𝕜 (Fin k) →ₗ[𝕜] F).normDet =
+        ∏ i ∈ Finset.range k, (T.singularValue i : ℝ) := by
+  let A := T.toLinearMap
+  let e : Fin k → Fin (finrank 𝕜 E) := Fin.castLE hk
+  let v : Fin k → E := A.rightSingularBasis ∘ e
+  have hv : Orthonormal 𝕜 v := A.rightSingularBasis.orthonormal.comp e (Fin.castLE_injective hk)
+  let J := hv.synthesisMapIsometry
+  let B := (T.comp J.toContinuousLinearMap).toLinearMap
+  let b := EuclideanSpace.basisFun (Fin k) 𝕜
+  let d (i : Fin k) : ℝ := (T.singularValue i : ℝ)
+  have hj (i : Fin k) : J (b i) = A.rightSingularBasis (e i) := by
+    simp [J, b, EuclideanSpace.basisFun_apply, v]
+  have hg : Matrix.gram 𝕜 (fun i ↦ B (b i)) = Matrix.diagonal (fun i : Fin k ↦ (d i ^ 2 : ℝ) : Fin k → 𝕜) := by
+    ext i j
+    rw [Matrix.gram_apply]
+    change ⟪T (J (b i)), T (J (b j))⟫_𝕜 = _
+    rw [hj, hj]
+    change ⟪A (A.rightSingularBasis (e i)), A (A.rightSingularBasis (e j))⟫_𝕜 = _
+    rw [A.inner_apply_rightSingularBasis, orthonormal_iff_ite.mp A.rightSingularBasis.orthonormal]
+    by_cases hij : i = j
+    · subst j
+      simp only [Matrix.diagonal_apply_eq, ite_true, mul_one, d]
+      rw [singularValue_eq_linearMap_singularValues]
+      rfl
+    · rw [ite_eq_right (fun he ↦ hij (Fin.castLE_injective hk he)), mul_zero,
+        Matrix.diagonal_apply_ne _ hij]
+  refine ⟨J, ?_⟩
+  change B.normDet = _
+  rw [← Fin.prod_univ_eq_prod_range (f := fun i ↦ (T.singularValue i : ℝ)),
+    ← sq_eq_sq₀ B.normDet_nonneg (Finset.prod_nonneg fun i _ ↦ NNReal.coe_nonneg _),
+    ← RCLike.ofReal_inj (K := 𝕜), B.normDet_sq_eq_det_gram b, hg, Matrix.det_diagonal,
+    ← Finset.prod_pow]
+  exact (map_prod (algebraMap ℝ 𝕜) _ _).symm
+
+omit [CompleteSpace H] [CompleteSpace K] [CompleteSpace L] in
+/-- The volume scaling on a finite-dimensional isometric embedding is bounded by the product
+of the corresponding prefixes for the two factors. -/
+private theorem normDet_comp_comp_linearIsometry_le {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E] (S : K →L[𝕜] L) (T : H →L[𝕜] K)
+    (J : E →ₗᵢ[𝕜] H) :
+    ((S.comp (T.comp J.toContinuousLinearMap)) : E →ₗ[𝕜] L).normDet ≤
+      (∏ i ∈ Finset.range (finrank 𝕜 E), (S.singularValue i : ℝ)) *
+        ∏ i ∈ Finset.range (finrank 𝕜 E), (T.singularValue i : ℝ) := by
+  let A := T.comp J.toContinuousLinearMap
+  let W := A.range
+  have hW : FiniteDimensional 𝕜 W := LinearMap.finiteDimensional_range _
+  have hJ : ‖J.toContinuousLinearMap‖₊ ≤ 1 := J.norm_toContinuousLinearMap_le
+  change (S.toLinearMap ∘ₗ A.toLinearMap).normDet ≤ _
+  by_cases hA : Function.Injective A
+  · have hrank : finrank 𝕜 W = finrank 𝕜 E :=
+      (LinearEquiv.ofInjective A.toLinearMap hA).symm.finrank_eq
+    rw [LinearMap.normDet_comp]
+    change ((S.comp W.subtypeL) : W →ₗ[𝕜] L).normDet * (A : E →ₗ[𝕜] K).normDet ≤ _
+    rw [normDet_eq_prod_singularValue, normDet_eq_prod_singularValue, hrank]
+    gcongr with i _ i _
+    · exact_mod_cast (singularValue_comp_le_right S W.subtypeL i).trans
+        (by grw [show ‖W.subtypeL‖₊ ≤ 1 from W.subtypeₗᵢ.norm_toContinuousLinearMap_le, mul_one])
+    · exact_mod_cast (singularValue_comp_le_right T J.toContinuousLinearMap i).trans
+        (by grw [hJ, mul_one])
+  · have hker : (S.toLinearMap ∘ₗ A.toLinearMap).ker ≠ ⊥ := by
+      intro h
+      have hinj : Function.Injective (fun x : E ↦ S (A x)) :=
+        LinearMap.ker_eq_bot.mp h
+      exact hA hinj.of_comp
+    rw [LinearMap.normDet_eq_zero_iff_ker_ne_bot.mpr hker]
+    positivity
+
+omit [CompleteSpace K] [CompleteSpace L] in
+/-- Multiplicative majorization for approximation numbers follows by compressing the product
+to finite dimensions and using its first right singular vectors. -/
+private theorem prod_singularValue_comp_le (S : K →L[𝕜] L) (T : H →L[𝕜] K) (k : ℕ) :
+    (∏ i ∈ Finset.range k, ((S.comp T).singularValue i : ℝ)) ≤
+      ∏ i ∈ Finset.range k, (S.singularValue i : ℝ) * (T.singularValue i : ℝ) := by
+  let U := S.comp T
+  let F (ε : ℝ) : ℝ := ∏ i ∈ Finset.range k, max 0 ((U.singularValue i : ℝ) - ε)
+  have hc : Continuous F := by
+    unfold F
+    fun_prop
+  have hF : F 0 = ∏ i ∈ Finset.range k, (U.singularValue i : ℝ) := by
+    simp only [F, sub_zero, max_eq_right (NNReal.coe_nonneg _)]
+  have hlim : Tendsto F (𝓝[>] (0 : ℝ)) (𝓝 (∏ i ∈ Finset.range k, (U.singularValue i : ℝ))) :=
+    hF ▸ hc.continuousWithinAt
+  apply le_of_tendsto hlim
+  filter_upwards [self_mem_nhdsWithin] with ε hε
+  have hε' : 0 < ε := hε
+  obtain ⟨V, hV, hv⟩ := TauCeti.HasMinMaxLowerBound.of_completeSpace
+    |>.exists_singularValue_le_compression U k hε'
+  let W := V.map U.toLinearMap
+  have hW : FiniteDimensional 𝕜 W := by
+    have h : W = LinearMap.range (U.toLinearMap.comp V.subtype) := by
+      rw [LinearMap.range_comp, Submodule.range_subtype]
+    rw [h]
+    exact LinearMap.finiteDimensional_range _
+  let C := W.orthogonalProjectionOnto.comp (U.comp V.subtypeL)
+  have hCV (i : ℕ) (hi : i < k) : max 0 ((U.singularValue i : ℝ) - ε) ≤ (C.singularValue i : ℝ) :=
+    max_le (NNReal.coe_nonneg _) (sub_le_iff_le_add.mpr (hv i hi))
+  by_cases hk : k ≤ finrank 𝕜 V
+  · obtain ⟨J, hj⟩ := exists_normDet_comp_linearIsometry_eq C hk
+    let I := V.subtypeₗᵢ.comp J
+    let A := U.comp I.toContinuousLinearMap
+    have hmem (x : EuclideanSpace 𝕜 (Fin k)) : A x ∈ W :=
+      Submodule.mem_map_of_mem (J x).2
+    have hCA : (C.comp J.toContinuousLinearMap).toLinearMap = A.toLinearMap.codRestrict W hmem := by
+      ext x : 1
+      exact W.orthogonalProjectionOnto_mem_subspace_eq_self (⟨A x, hmem x⟩ : W)
+    have hdet : (C.comp J.toContinuousLinearMap).toLinearMap.normDet = A.toLinearMap.normDet :=
+      (congrArg LinearMap.normDet hCA).trans (LinearMap.normDet_codRestrict hmem)
+    calc
+      F ε ≤ ∏ i ∈ Finset.range k, (C.singularValue i : ℝ) :=
+        Finset.prod_le_prod₀ (fun _ _ ↦ le_max_left _ _) fun i hi ↦ hCV i (Finset.mem_range.mp hi)
+      _ = A.toLinearMap.normDet := hj.symm.trans hdet
+      _ ≤ _ := by
+        have h := normDet_comp_comp_linearIsometry_le S T I
+        have hcomp : A = S.comp (T.comp I.toContinuousLinearMap) := by ext x : 1; rfl
+        rw [hcomp]
+        simpa only [finrank_euclideanSpace, Fintype.card_fin, ← Finset.prod_mul_distrib] using h
+  · have hi : finrank 𝕜 V < k := lt_of_not_ge hk
+    have hzero : C.singularValue (finrank 𝕜 V) = 0 :=
+      C.singularValue_eq_zero_of_rank_domain_le (by rw [finrank_eq_rank])
+    have helem : max 0 ((U.singularValue (finrank 𝕜 V) : ℝ) - ε) = 0 :=
+      le_antisymm ((hCV _ hi).trans_eq (by rw [hzero, NNReal.coe_zero])) (le_max_left _ _)
+    have hprod : F ε = 0 := Finset.prod_eq_zero (Finset.mem_range.mpr hi) helem
+    rw [hprod]
+    positivity
+
+/-- Ordered nonnegative sequences with ordered prefix products also have ordered
+prefix sums after taking positive powers. The exponential tangent inequality and
+summation by parts give the estimate after taking logarithms. -/
+private theorem sum_rpow_le_of_prod_range_le {a b : ℕ → ℝ} (ha : Antitone a)
+    (ha₀ : ∀ i, 0 ≤ a i) (hb₀ : ∀ i, 0 ≤ b i)
+    (hprod : ∀ k, (∏ i ∈ Finset.range k, a i) ≤ ∏ i ∈ Finset.range k, b i)
+    {r : ℝ} (hr : 0 < r) (n : ℕ) :
+    (∑ i ∈ Finset.range n, a i ^ r) ≤ ∑ i ∈ Finset.range n, b i ^ r := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    by_cases hzero : a n = 0
+    · rw [Finset.sum_range_succ, Finset.sum_range_succ, hzero, Real.zero_rpow hr.ne', add_zero]
+      exact ih.trans (le_add_of_nonneg_right (Real.rpow_nonneg (hb₀ _) _))
+    have hap (i : ℕ) (hi : i < n + 1) : 0 < a i :=
+      ((ha₀ n).lt_of_ne (Ne.symm hzero)).trans_le (ha (Nat.le_of_lt_succ hi))
+    have hbp (i : ℕ) (hi : i < n + 1) : 0 < b i := by
+      by_contra! h
+      have hbz : b i = 0 := le_antisymm h (hb₀ i)
+      have hprodA : 0 < ∏ j ∈ Finset.range (n + 1), a j :=
+        Finset.prod_pos fun j hj ↦ hap j (Finset.mem_range.mp hj)
+      have hprodB : ∏ j ∈ Finset.range (n + 1), b j = 0 :=
+        Finset.prod_eq_zero (Finset.mem_range.mpr hi) hbz
+      exact hprodA.not_ge ((hprod (n + 1)).trans_eq hprodB)
+    let w (i : ℕ) := a i ^ r
+    let d (i : ℕ) := Real.log (b i) - Real.log (a i)
+    have hprefix (k : ℕ) (hk : k ≤ n + 1) : 0 ≤ ∑ i ∈ Finset.range k, d i := by
+      rw [show (∑ i ∈ Finset.range k, d i) =
+        ∑ i ∈ Finset.range k, (Real.log (b i) - Real.log (a i)) from rfl,
+        Finset.sum_sub_distrib, ← Real.log_prod, ← Real.log_prod]
+      · exact sub_nonneg.mpr (Real.strictMonoOn_log.monotoneOn
+          (Finset.prod_pos fun i hi ↦ hap i ((Finset.mem_range.mp hi).trans_le hk))
+          (Finset.prod_pos fun i hi ↦ hbp i ((Finset.mem_range.mp hi).trans_le hk)) (hprod k))
+      · exact fun i hi ↦ (hap i ((Finset.mem_range.mp hi).trans_le hk)).ne'
+      · exact fun i hi ↦ (hbp i ((Finset.mem_range.mp hi).trans_le hk)).ne'
+    have hweighted : 0 ≤ ∑ i ∈ Finset.range (n + 1), w i * d i := by
+      change 0 ≤ ∑ i ∈ Finset.range (n + 1), w i • d i
+      rw [Finset.sum_range_by_parts w d, Nat.add_sub_cancel]
+      refine sub_nonneg.mpr (le_trans (b := 0) ?_ ?_)
+      swap
+      · exact mul_nonneg (Real.rpow_nonneg (ha₀ _) _) (hprefix _ le_rfl)
+      · refine Finset.sum_nonpos fun i hi ↦ mul_nonpos_of_nonpos_of_nonneg ?_ ?_
+        · exact sub_nonpos.mpr (Real.rpow_le_rpow (ha₀ _) (ha (Nat.le_succ _)) hr.le)
+        · exact hprefix _ (Nat.succ_le_succ (Finset.mem_range.mp hi).le)
+    have hterm (i : ℕ) (hi : i ∈ Finset.range (n + 1)) :
+        w i + r * (w i * d i) ≤ b i ^ r := calc
+      _ = w i * (r * d i + 1) := by ring
+      _ ≤ w i * Real.exp (r * d i) :=
+        mul_le_mul_of_nonneg_left (Real.add_one_le_exp _) (Real.rpow_nonneg (ha₀ _) _)
+      _ = b i ^ r := by
+        dsimp only [w, d]
+        rw [Real.rpow_def_of_pos (hap i (Finset.mem_range.mp hi)),
+          Real.rpow_def_of_pos (hbp i (Finset.mem_range.mp hi)), ← Real.exp_add]
+        congr 1
+        ring
+    have hsum := Finset.sum_le_sum hterm
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum] at hsum
+    exact (le_add_of_nonneg_right (mul_nonneg hr.le hweighted)).trans hsum
+
+omit [CompleteSpace K] [CompleteSpace L] in
+private theorem tsum_singularValue_comp_rpow_le (S : K →L[𝕜] L) (T : H →L[𝕜] K)
+    {r : ℝ} (hr : 0 < r) :
+    (∑' i, ((S.comp T).singularValue i : ℝ≥0∞) ^ r) ≤
+      ∑' i, ((S.singularValue i : ℝ≥0∞) * T.singularValue i) ^ r := by
+  rw [ENNReal.tsum_eq_iSup_nat, ENNReal.tsum_eq_iSup_nat]
+  apply iSup_mono
+  intro n
+  have h := sum_rpow_le_of_prod_range_le
+    (a := fun i ↦ ((S.comp T).singularValue i : ℝ))
+    (b := fun i ↦ (S.singularValue i : ℝ) * (T.singularValue i : ℝ))
+    (fun _ _ hij ↦ NNReal.coe_le_coe.mpr ((S.comp T).antitone_singularValue hij))
+    (fun _ ↦ NNReal.coe_nonneg _) (fun _ ↦ mul_nonneg (NNReal.coe_nonneg _) (NNReal.coe_nonneg _))
+    (prod_singularValue_comp_le S T) hr n
+  let a (i : ℕ) := (S.comp T).singularValue i
+  let b (i : ℕ) := S.singularValue i * T.singularValue i
+  have he : (∑ i ∈ Finset.range n, (a i : ℝ) ^ r) ≤ ∑ i ∈ Finset.range n, (b i : ℝ) ^ r := by
+    simpa only [a, b, NNReal.coe_mul] using h
+  have hF := ENNReal.ofReal_le_ofReal he
+  rw [ENNReal.ofReal_sum_of_nonneg (f := fun i ↦ (a i : ℝ) ^ r)
+      (fun i _ ↦ Real.rpow_nonneg (a i).2 r),
+    ENNReal.ofReal_sum_of_nonneg (f := fun i ↦ (b i : ℝ) ^ r)
+      (fun i _ ↦ Real.rpow_nonneg (b i).2 r)] at hF
+  have hmap (c : ℝ≥0) : ENNReal.ofReal ((c : ℝ) ^ r) = (c : ℝ≥0∞) ^ r := by
+    calc
+      _ = (ENNReal.ofReal (c : ℝ)) ^ r := (ENNReal.ofReal_rpow_of_nonneg c.2 hr.le).symm
+      _ = _ := congrArg (fun u : ℝ≥0∞ ↦ u ^ r) ENNReal.ofReal_coe_nnreal
+  simpa only [hmap, a, b, ENNReal.coe_mul] using hF
+
+
 /-- **21.22**: the constant-one Schatten Hölder estimate at finite exponents. -/
 theorem schatten_holder {p q r : ℝ} (hp : 1 ≤ p) (hq : 1 ≤ q) (hr : 1 ≤ r)
     (hpqr : r⁻¹ = p⁻¹ + q⁻¹) (S : K →L[𝕜] L) (T : H →L[𝕜] K) :
     schattenGauge r hr (S.comp T) ≤ schattenGauge p hp S * schattenGauge q hq T := by
-  sorry
+  have h : p.HolderTriple q r := ⟨hpqr.symm, zero_lt_one.trans_le hp, zero_lt_one.trans_le hq⟩
+  let a (i : ℕ) : ℝ≥0∞ := S.singularValue i
+  let b (i : ℕ) : ℝ≥0∞ := T.singularValue i
+  have hInt := ENNReal.lintegral_mul_le_Lp_mul_Lq Measure.count h.holderConjugate_div_div
+    (f := fun i ↦ a i ^ r) (g := fun i ↦ b i ^ r)
+    (Measurable.of_discrete.aemeasurable) (Measurable.of_discrete.aemeasurable)
+  have hs : r * (p / r) = p := by field_simp [h.ne_zero']
+  have ht : r * (q / r) = q := by field_simp [h.ne_zero']
+  simp only [lintegral_count, Pi.mul_apply, ← ENNReal.rpow_mul, hs, ht] at hInt
+  simp only [schattenGauge_def, TauCeti.OperatorIdealFamily.gauge_schatten]
+  rw [(show (1 / (p / r)) * (1 / r) = 1 / p by field_simp [h.ne_zero, h.ne_zero']).symm,
+    (show (1 / (q / r)) * (1 / r) = 1 / q by field_simp [h.symm.ne_zero, h.ne_zero']).symm]
+  simp only [ENNReal.rpow_mul, ← ENNReal.mul_rpow_of_nonneg _ _ h.one_div_nonneg']
+  apply ENNReal.rpow_le_rpow _ h.one_div_nonneg'
+  exact (tsum_singularValue_comp_rpow_le S T h.pos').trans (by
+    simpa only [ENNReal.mul_rpow_of_nonneg _ _ h.nonneg'] using hInt)
+
+
+end SchattenHolder
 
 /-- The Schatten-one gauge is TauCeti's nuclear gauge. -/
 theorem schattenGauge_one_eq_nuclearENorm (T : H →L[𝕜] K) :

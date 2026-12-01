@@ -58,6 +58,21 @@ lemma logProbabilityRate_def (P : ℕ → Measure X) (s : Set X) (n : ℕ) :
     logProbabilityRate P s n = (((n + 1 : ℝ)⁻¹ : ℝ) : EReal) * ENNReal.log (P n s) :=
   rfl
 
+omit [TopologicalSpace X] in
+/-- The normalized logarithm of a probability bounded by an exponential. -/
+theorem logProbabilityRate_le_of_exp_bound {P : Measure X} [IsFiniteMeasure P]
+    {s : Set X} {n : ℕ} {b : ℝ} (hb : P.real s ≤ Real.exp ((n + 1 : ℝ) * b)) :
+    (((n + 1 : ℝ)⁻¹ : ℝ) : EReal) * ENNReal.log (P s) ≤ (b : EReal) := by
+  have hn : 0 < (n + 1 : ℝ) := by positivity
+  by_cases h0 : P s = 0
+  · simp [h0, ENNReal.log_zero, EReal.coe_mul_bot_of_pos (inv_pos.mpr hn)]
+  have hfin : P s ≠ ∞ := measure_ne_top P s
+  have hpos : 0 < P.real s := ENNReal.toReal_pos h0 hfin
+  have hlog : Real.log (P.real s) ≤ (n + 1 : ℝ) * b := by
+    simpa only [Real.log_exp] using (Real.log_le_log_iff hpos (Real.exp_pos _)).mpr hb
+  rw [ENNReal.log_pos_real h0 hfin, ← EReal.coe_mul]
+  exact EReal.coe_le_coe_iff.mpr ((inv_mul_le_iff₀ hn).mpr hlog)
+
 /-- The open lower and closed upper bounds of a large deviation principle at speed `n + 1`.
 Lower semicontinuity of `I` is not part of this predicate. -/
 @[expose]

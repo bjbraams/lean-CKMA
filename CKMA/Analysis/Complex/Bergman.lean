@@ -8,6 +8,8 @@ module
 public import CKMA.Analysis.Complex.Bergman.Monomial
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
 
+import CKMA.Analysis.Complex.Bergman.KernelEstimate
+import CKMA.Analysis.Complex.Bergman.WeightedSchur
 import Mathlib.Analysis.Analytic.Binomial
 import Mathlib.Analysis.Complex.LocallyUniformLimit
 import Mathlib.Analysis.Complex.TaylorSeries
@@ -64,7 +66,7 @@ noncomputable section
 
 namespace CKMA
 
-open Complex Filter MeasureTheory Real Set intervalIntegral
+open Complex Filter Function MeasureTheory Real Set intervalIntegral
 open scoped ENNReal ComplexConjugate InnerProductSpace
 
 /-- The analytic part of a weighted `Lᵖ` space, expressed through an a.e. holomorphic
@@ -670,6 +672,84 @@ theorem exists_bergmanProjection {α : ℝ} (hα : -1 < α) :
     · intro hg
       exact ⟨g, (Submodule.starProjection_eq_self_iff (K := S)).mpr hg⟩
 
+/-- The Bergman integral against a measurable input is a measurable function of its center. -/
+theorem stronglyMeasurable_bergmanIntegral {α : ℝ} (hα : -1 < α) {f : ℂ → ℂ}
+    (hf : Measurable f) : StronglyMeasurable (bergmanIntegral α f) := by
+  let _ : IsProbabilityMeasure (bergmanMeasure α) := isProbabilityMeasure_bergmanMeasure hα
+  have h : StronglyMeasurable (fun p : ℂ × ℂ ↦ bergmanKernel α p.1 p.2 * f p.2) :=
+    ((measurable_bergmanKernel α).mul (hf.comp measurable_snd)).stronglyMeasurable
+  exact h.integral_prod_right'
+
+/-- Almost-everywhere equal inputs give identical values of the Bergman integral. -/
+theorem bergmanIntegral_congr_ae {α : ℝ} {f g : ℂ → ℂ}
+    (heq : f =ᵐ[bergmanMeasure α] g) : bergmanIntegral α f = bergmanIntegral α g := by
+  funext z
+  apply MeasureTheory.integral_congr_ae
+  filter_upwards [heq] with w hw
+  rw [hw]
+
+/-- Choose a positive weight exponent such that multiplying by either conjugate exponent
+leaves it small enough for the Bergman kernel estimate. -/
+private theorem exists_bergmanSchur_exponent {α p q : ℝ} (hα : -1 < α)
+    (hpq : p.HolderConjugate q) :
+    ∃ δ : ℝ, (0 < δ * p ∧ δ * p ≤ 1 ∧ δ * p < α + 1) ∧
+      0 < δ * q ∧ δ * q ≤ 1 ∧ δ * q < α + 1 := by
+  let m := min 1 (α + 1) / 2
+  let δ := m / (p + q)
+  have hm : 0 < m := div_pos (lt_min zero_lt_one (by linarith)) two_pos
+  have hδ : 0 < δ := div_pos hm (add_pos hpq.pos hpq.symm.pos)
+  have h (r : ℝ) (hr : 0 < r) (hle : r ≤ p + q) :
+      0 < δ * r ∧ δ * r ≤ 1 ∧ δ * r < α + 1 := by
+    have hδr : δ * r ≤ m := calc
+      _ ≤ δ * (p + q) := mul_le_mul_of_nonneg_left hle hδ.le
+      _ = m := div_mul_cancel₀ _ (add_pos hpq.pos hpq.symm.pos).ne'
+    have hm1 : m ≤ 1 := by
+      dsimp only [m]
+      linarith [min_le_left (1 : ℝ) (α + 1)]
+    have hmα : m < α + 1 := by
+      dsimp only [m]
+      linarith [min_le_right (1 : ℝ) (α + 1)]
+    exact ⟨mul_pos hδ hr, hδr.trans hm1, hδr.trans_lt hmα⟩
+  exact ⟨δ, h p hpq.pos (le_add_of_nonneg_right hpq.symm.nonneg),
+    h q hpq.symm.pos (le_add_of_nonneg_left hpq.nonneg)⟩
+
+/-- The Bergman projection satisfies the weighted Schur estimate for the integral of its
+output norm raised to the appropriate power. -/
+private theorem exists_lintegral_rpow_eNorm_bergmanIntegral_le {α p q : ℝ}
+    (hα : -1 < α) (hpq : p.HolderConjugate q) :
+    ∃ C : ℝ≥0∞, C ≠ ∞ ∧ ∀ g : ℂ → ℂ, Measurable g →
+      (∫⁻ z, ‖bergmanIntegral α g z‖ₑ ^ p ∂bergmanMeasure α) ≤
+        C * ∫⁻ w, ‖g w‖ₑ ^ p ∂bergmanMeasure α := by
+  let _ : IsProbabilityMeasure (bergmanMeasure α) := isProbabilityMeasure_bergmanMeasure hα
+  let K : ℂ → ℂ → ℝ≥0∞ := fun z w ↦ ‖bergmanKernel α z w‖ₑ
+  have hK : Measurable (uncurry K) := (measurable_bergmanKernel α).eNorm
+  obtain ⟨δ, hp, hq⟩ := exists_bergmanSchur_exponent hα hpq
+  let v := bergmanSchurWeight δ
+  have hv := measurable_bergmanSchurWeight δ
+  have hv0 (z : ℂ) : v z ≠ 0 := (bergmanSchurWeight_pos δ z).ne'
+  have hvtop (z : ℂ) : v z ≠ ∞ := bergmanSchurWeight_ne_top δ z
+  obtain ⟨A, hA, hAbound⟩ := exists_lintegral_bergmanKernel_mul_weight_le hα hq.1 hq.2.1 hq.2.2
+  obtain ⟨B, hB, hBbound⟩ := exists_lintegral_bergmanKernel_mul_weight_le hα hp.1 hp.2.1 hp.2.2
+  have hrow : ∀ᵐ z ∂bergmanMeasure α, ∫⁻ w, K z w * v w ^ q ∂bergmanMeasure α ≤ A * v z ^ q := by
+    filter_upwards [ae_norm_lt_one_bergmanMeasure α] with z hz
+    simpa only [K, v, bergmanSchurWeight_rpow δ hpq.symm.nonneg] using hAbound z hz
+  have hcol : ∀ᵐ w ∂bergmanMeasure α, ∫⁻ z, K z w * v z ^ p ∂bergmanMeasure α ≤ B * v w ^ p := by
+    filter_upwards [ae_norm_lt_one_bergmanMeasure α] with w hw
+    simpa only [K, v, bergmanSchurWeight_rpow δ hpq.nonneg, eNorm_bergmanKernel_symm α _ w] using
+      hBbound w hw
+  have hnonneg : 0 ≤ p / q := div_nonneg hpq.nonneg hpq.symm.nonneg
+  refine ⟨A ^ (p / q) * B, ENNReal.mul_ne_top (ENNReal.rpow_ne_top_of_nonneg hnonneg hA) hB,
+    fun g hg ↦ ?_⟩
+  calc
+    _ ≤ ∫⁻ z, (∫⁻ w, K z w * ‖g w‖ₑ ∂bergmanMeasure α) ^ p ∂bergmanMeasure α := by
+      apply lintegral_mono
+      intro z
+      refine ENNReal.rpow_le_rpow ?_ hpq.nonneg
+      simpa only [K, bergmanIntegral_def, eNorm_mul] using
+        (eNorm_integral_le_lintegral_eNorm (μ := bergmanMeasure α)
+          (fun w ↦ bergmanKernel α z w * g w))
+    _ ≤ _ := lintegral_rpow_lintegral_mul_le_of_weight hpq hK hv hv hv0 hvtop hrow hcol hg.eNorm
+
 /-- **42.52**, `Lᵖ` clause: for `1 < p < ∞` the Bergman integral is bounded on weighted `Lᵖ`. -/
 theorem bergmanIntegral_bounded {α : ℝ} (hα : -1 < α) {p : ℝ≥0∞}
     (hp : 1 < p) (hp_top : p < ∞) : ∃ C : ℝ≥0∞, C ≠ ∞ ∧
@@ -677,6 +757,29 @@ theorem bergmanIntegral_bounded {α : ℝ} (hα : -1 < α) {p : ℝ≥0∞}
         MemLp (bergmanIntegral α f) p (bergmanMeasure α) ∧
         eLpNorm (bergmanIntegral α f) p (bergmanMeasure α) ≤
           C * eLpNorm f p (bergmanMeasure α) := by
-  sorry
+  have hp1 : 1 < p.toReal := by
+    simpa only [ENNReal.toReal_one] using
+      (ENNReal.toReal_lt_toReal ENNReal.one_ne_top hp_top.ne).mpr hp
+  have hp0 : 0 < p.toReal := zero_lt_one.trans hp1
+  have hpne : p ≠ 0 := (zero_lt_one.trans hp).ne'
+  have hpq := Real.HolderConjugate.conjExponent hp1
+  have hInv : 0 ≤ 1 / p.toReal := one_div_nonneg.mpr hp0.le
+  obtain ⟨C, hC, hle⟩ := exists_lintegral_rpow_eNorm_bergmanIntegral_le hα hpq
+  refine ⟨C ^ (1 / p.toReal), ENNReal.rpow_ne_top_of_nonneg hInv hC, fun f hf ↦ ?_⟩
+  let g := hf.aestronglyMeasurable.mk f
+  have hfg : f =ᵐ[bergmanMeasure α] g := hf.aestronglyMeasurable.ae_eq_mk
+  have hg : StronglyMeasurable g := hf.aestronglyMeasurable.stronglyMeasurable_mk
+  have hglp := (memLp_congr_ae hfg).mp hf
+  have hTg : AEStronglyMeasurable (bergmanIntegral α g) (bergmanMeasure α) :=
+    (stronglyMeasurable_bergmanIntegral hα hg.measurable).aestronglyMeasurable
+  have hnorm : eLpNorm (bergmanIntegral α g) p (bergmanMeasure α) ≤
+      C ^ (1 / p.toReal) * eLpNorm g p (bergmanMeasure α) := by
+    rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hpne hp_top.ne hTg,
+      eLpNorm_eq_lintegral_rpow_eNorm_toReal hpne hp_top.ne hg.aestronglyMeasurable,
+      ← ENNReal.mul_rpow_of_nonneg _ _ hInv]
+    exact ENNReal.rpow_le_rpow (hle g hg.measurable) hInv
+  rw [bergmanIntegral_congr_ae hfg, eLpNorm_congr_ae hfg]
+  exact ⟨hnorm.trans_lt (ENNReal.mul_lt_top
+    (ENNReal.rpow_lt_top_of_nonneg hInv hC) hglp.eLpNorm_lt_top), hnorm⟩
 
 end CKMA

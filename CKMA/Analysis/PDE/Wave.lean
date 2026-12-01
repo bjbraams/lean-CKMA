@@ -6,6 +6,7 @@ Authors: CKMA contributors
 module
 
 public import CKMA.Analysis.PDE.Wave.Basic
+public import CKMA.Analysis.PDE.Wave.Propagation
 
 import CKMA.Analysis.PDE.Wave.Generator
 import TauCeti.Analysis.Sobolev.W1p.ClosedOperator
@@ -146,25 +147,5 @@ theorem existsUnique_waveEnergySolution {d : ℕ} {c T : ℝ} (hc : 0 < c) (hT :
   refine ⟨uv, huv, ?_⟩
   intro wv hwv
   exact hwv.unique huv hT hf
-
-/-- **32.52**: data agreeing on an initial ball and forcing agreeing in its shrinking
-backward cone give position representatives agreeing in every later shrinking ball.
-The identified quantity is `TauCeti.W1p.value` of the position component. All spatial
-identities are almost everywhere, as required for energy-space data. -/
-theorem wave_finitePropagation {d : ℕ} {c T R : ℝ} (hc : 0 < c) (hT : 0 < T) (hR : 0 < R)
-    (x₀ : EuclideanSpace ℝ (Fin d)) (u₀ u₁ : WavePositionSpace d)
-    (v₀ v₁ : WaveVelocitySpace d) (f g : ℝ → WaveVelocitySpace d)
-    (hf : IntegrableOn f (Set.Icc (0 : ℝ) T)) (hg : IntegrableOn g (Set.Icc (0 : ℝ) T))
-    (uv wv : C(Set.Icc (0 : ℝ) T, WavePositionSpace d) ×
-      C(Set.Icc (0 : ℝ) T, WaveVelocitySpace d))
-    (huv : IsWaveEnergySolution c T u₀ v₀ f uv) (hwv : IsWaveEnergySolution c T u₁ v₁ g wv)
-    (hpos : TauCeti.W1p.value u₀ =ᵐ[volume.restrict (Metric.ball x₀ R)] TauCeti.W1p.value u₁)
-    (hvel : v₀ =ᵐ[volume.restrict (Metric.ball x₀ R)] v₁)
-    (hforce : ∀ᵐ s ∂volume.restrict (Set.Icc (0 : ℝ) T),
-      f s =ᵐ[volume.restrict (Metric.ball x₀ (R - c * s))] g s) :
-    ∀ t : Set.Icc (0 : ℝ) T, c * t.1 < R →
-      TauCeti.W1p.value (uv.1 t) =ᵐ[volume.restrict (Metric.ball x₀ (R - c * t.1))]
-        TauCeti.W1p.value (wv.1 t) := by
-  sorry
 
 end CKMA

@@ -23,6 +23,7 @@ polynomial and the supremum norm of a residual.
 * `CKMA.ApproximationIntervalMap`: continuous real functions on `[-1, 1]`.
 * `CKMA.polynomialOnApproximationInterval`: restriction of a polynomial to `[-1, 1]`.
 * `CKMA.bestPolynomialError`: uniform approximation error at degree at most `n`.
+* `CKMA.absoluteValueOnApproximationInterval`: the absolute-value cusp.
 * `CKMA.IsBestPolynomialApproximation`: best uniform polynomial approximant of degree at most `n`.
 * `CKMA.HasPolynomialAlternation`: alternation of the uniform residual at `n + 2` nodes.
 * `CKMA.polynomialOfCoeffs`: the polynomial of degree at most `n` with given coefficients.
@@ -60,6 +61,17 @@ def polynomialOnApproximationInterval (p : ℝ[X]) : ApproximationIntervalMap :=
 def bestPolynomialError (f : ApproximationIntervalMap) (n : ℕ) : ℝ :=
   sInf {r | ∃ p : ℝ[X], p.natDegree ≤ n ∧ r = ‖f - polynomialOnApproximationInterval p‖}
 
+/-- Absolute value as a continuous function on the approximation interval. -/
+@[expose]
+def absoluteValueOnApproximationInterval : ApproximationIntervalMap :=
+  ⟨fun x ↦ |x.1|, continuous_subtype_val.abs⟩
+
+/-- Evaluation of the cusp function. -/
+@[simp]
+lemma absoluteValueOnApproximationInterval_apply (x : Set.Icc (-1 : ℝ) 1) :
+    absoluteValueOnApproximationInterval x = |x.1| :=
+  rfl
+
 /-- A best uniform polynomial approximant, with the degree bound included. -/
 @[expose]
 def IsBestPolynomialApproximation (f : ApproximationIntervalMap) (n : ℕ) (p : ℝ[X]) : Prop :=
@@ -90,6 +102,16 @@ lemma bestPolynomialError_def (f : ApproximationIntervalMap) (n : ℕ) :
     bestPolynomialError f n =
       sInf {r | ∃ p : ℝ[X], p.natDegree ≤ n ∧ r = ‖f - polynomialOnApproximationInterval p‖} :=
   rfl
+
+/-- Any admissible polynomial gives an upper bound on best approximation error. -/
+theorem bestPolynomialError_le (f : ApproximationIntervalMap) (n : ℕ) (p : ℝ[X])
+    (hp : p.natDegree ≤ n) : bestPolynomialError f n ≤ ‖f - polynomialOnApproximationInterval p‖ :=
+      by
+  apply csInf_le
+  · refine ⟨0, ?_⟩
+    rintro r ⟨q, hq, rfl⟩
+    exact norm_nonneg _
+  · exact ⟨p, hp, rfl⟩
 
 /-- Characterization of a best uniform polynomial approximant. -/
 lemma isBestPolynomialApproximation_iff {f : ApproximationIntervalMap} {n : ℕ} {p : ℝ[X]} :

@@ -7,7 +7,11 @@ module
 
 public import CKMA.Analysis.PDE.Euclidean
 public import CKMA.Analysis.PDE.HolderGauge
+public import CKMA.Analysis.PDE.EllipticEstimates.PHarmonic
 public import TauCeti.Analysis.Sobolev.W1p.Basic
+
+import CKMA.Analysis.PDE.EllipticEstimates.Schauder
+import TauCeti.Analysis.Calculus.IteratedFDeriv.Basic
 
 import Mathlib.Analysis.Calculus.FDeriv.Symmetric
 import Mathlib.Analysis.Matrix.MeasurableSpace
@@ -15,9 +19,13 @@ import TauCeti.Analysis.Normed.Module.Basic
 import TauCeti.Analysis.PDE.Ellipticity.Basic
 import TauCeti.Analysis.PDE.MaximumPrinciple.AleksandrovBakelmanPucci.Basic
 import TauCeti.Analysis.PDE.MaximumPrinciple.NonDivergence.Basic
+import TauCeti.Analysis.PDE.Regularity.Hessian.ContinuousCoefficient
+import TauCeti.Analysis.PDE.Regularity.HigherIntegrability
+import TauCeti.Analysis.Sobolev.Wkp.Classical
 import TauCeti.Analysis.PDE.Regularity.KrylovSafonov.Holder
 import TauCeti.Analysis.PDE.Regularity.KrylovSafonov.LocalMaximumPrinciple
 import TauCeti.Analysis.PDE.Regularity.KrylovSafonov.WeakHarnack
+import TauCeti.MeasureTheory.Function.L2Space
 
 /-!
 # Interior elliptic estimates and weak p-harmonic regularity
@@ -28,6 +36,9 @@ Lower-order coefficients are included in the classical estimates. Weak p-harmoni
 TauCeti's `W1p` gradient and yields local regular representatives and a Harnack inequality.
 Sources: GAPS 33.9, 33.14–33.16, 33.18 and 33.34.
 
+The interior `W^{2,p}` estimate uses TauCeti's Hessian estimate for continuous principal
+coefficients. The Meyers estimate uses
+`TauCeti.PDE.exists_setLAverage_enorm_gradient_rpow_le_divergence`.
 The classical Aleksandrov–Bakelman–Pucci estimate is
 `TauCeti.PDE.le_add_mul_eLpNorm_negPart_div_det_rpow`. The coefficient is replaced by
 `TauCeti.PDE.coefficientSymmetricPart`, whose positive-definiteness and determinant bound are
@@ -60,7 +71,7 @@ noncomputable section
 namespace CKMA
 
 open Filter MeasureTheory Metric Set TauCeti.PDE Topology
-open scoped ENNReal InnerProductSpace Matrix RealInnerProductSpace
+open scoped ENNReal NNReal InnerProductSpace Matrix RealInnerProductSpace
 
 /-- Weak divergence-form equation `-div(A grad u) = div F`, tested against smooth compact tests.
 The identity is a Bochner integral, so a non-integrable integrand has integral `0`. -/
@@ -179,24 +190,6 @@ private lemma nondivergencePrincipal_eq_symmMatrix {d : ℕ}
   simpa [euclideanUnitVector] using
     (sum_coefficientSymmetricPart_mul_fderiv_fderiv (A := matrixOfCLM A) hu).symm
 
-/-- **33.9**: a local Meyers estimate, including divergence-form inhomogeneity. -/
-theorem meyers_higherIntegrability {d : ℕ} (hd : 0 < d) {ell Λ : ℝ} :
-    ∃ ε C : ℝ, 0 < ε ∧ 0 < C ∧
-    ∀ (A : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin d))
-      (F : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d))
-      (u : TauCeti.W1p volume (euclideanOpenBall d 2) 2),
-      Measurable A → IsUniformlyEllipticOn A ell Λ (Metric.ball 0 2) →
-      MemLp F (ENNReal.ofReal (2 + ε)) (volume.restrict (Metric.ball 0 2)) →
-      IsWeakEllipticSolution (euclideanOpenBall d 2) A F u →
-      MemLp ((TauCeti.W1p.gradient u) : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d))
-        (ENNReal.ofReal (2 + ε)) (volume.restrict (Metric.ball 0 1)) ∧
-      eLpNorm (TauCeti.W1p.gradient u) (ENNReal.ofReal (2 + ε))
-        (volume.restrict (Metric.ball 0 1)) ≤
-        ENNReal.ofReal C * (eLpNorm (TauCeti.W1p.gradient u) 2
-          (volume.restrict (Metric.ball 0 2)) +
-          eLpNorm F (ENNReal.ofReal (2 + ε)) (volume.restrict (Metric.ball 0 2))) := by
-  sorry
-
 /-- A nonempty bounded set in a nontrivial real normed space has nonempty frontier. -/
 private lemma frontier_nonempty_of_isBounded {E : Type*} [NormedAddCommGroup E]
     [NormedSpace ℝ E] [Nontrivial E] {Ω : Set E} (hΩn : Ω.Nonempty)
@@ -214,6 +207,220 @@ private lemma measurable_matrixOfCLM_apply {d : ℕ}
   (innerSL ℝ (euclideanUnitVector i)).continuous.measurable.comp
     ((ContinuousLinearMap.apply ℝ (EuclideanSpace ℝ (Fin d))
       (euclideanUnitVector j)).continuous.measurable.comp hA)
+
+section Meyers
+
+open TauCeti TopologicalSpace
+
+variable {d : ℕ}
+
+local notation "Space" => EuclideanSpace ℝ (Fin d)
+local notation "vol" => (volume : Measure Space)
+
+/-- Smooth compact tests determine the divergence-form weak equation on `W¹,²₀`. -/
+private lemma IsWeakEllipticSolution.energyFormH1_eq_neg_integral {Ω : Opens Space}
+    {A : Space → Space →L[ℝ] Space} {ell Λ : ℝ} (hA : IsUniformlyEllipticOn A ell Λ Ω)
+    (hmA : Measurable A) {F : Space → Space} (hF : MemLp F 2 (Measure.restrict vol Ω))
+    {u : W1p vol Ω 2} (hu : IsWeakEllipticSolution Ω A F u) (v : W1p0 vol Ω 2) :
+    energyFormH1 (fun x ↦ matrixOfCLM (A x)) 0 0 u (v : W1p vol Ω 2) =
+      -∫ x in Ω, ⟪F x, W1p.gradient (v : W1p vol Ω 2) x⟫_ℝ := by
+  let μ := Measure.restrict vol Ω
+  let aGrad : Space → Space := fun x ↦ A x (W1p.gradient u x)
+  have hgrad : MemLp (W1p.gradient u) 2 μ := Lp.memLp _
+  have hmemA : MemLp aGrad 2 μ := by
+    have hev : Continuous (fun z : (Space →L[ℝ] Space) × Space ↦ z.1 z.2) :=
+      continuous_fst.clm_apply continuous_snd
+    refine hgrad.of_le_mul (c := Λ) (hev.comp_aestronglyMeasurable
+      (hmA.aestronglyMeasurable.prodMk hgrad.aestronglyMeasurable)) ?_
+    filter_upwards [ae_restrict_mem Ω.isOpen.measurableSet] with x hx
+    exact (A x).le_of_opNorm_le (hA.2.2 x hx).2 _
+  have hG : MemLp (aGrad + F) 2 μ := hmemA.add hF
+  let G := hG.toLp (aGrad + F)
+  let ℓ : W1p vol Ω 2 →L[ℝ] ℝ := (innerSL ℝ G).comp W1p.gradientL
+  have hℓ (w : W1p vol Ω 2) :
+      ℓ w = ∫ x in Ω, ⟪aGrad x + F x, W1p.gradient w x⟫_ℝ := by
+    rw [ContinuousLinearMap.comp_apply, W1p.gradientL_apply, innerSL_apply_apply, L2.inner_def]
+    exact integral_congr_ae (hG.coeFn_toLp.mono fun _ hx ↦ by simp only [G, hx, Pi.add_apply])
+  have hzero : ℓ (v : W1p vol Ω 2) = 0 := by
+    refine w1p0Submodule_subset_of_isClosed (s := {w | ℓ w = 0})
+      (isClosed_eq ℓ.continuous continuous_const) (fun ψ ↦ ?_) v.2
+    have hψ : IsCompactSmoothTestOn Ω (ψ : Space → ℝ) :=
+      ⟨ψ.contDiff, ψ.hasCompactSupport, ψ.tsupport_subset⟩
+    change ℓ (W1p.ofTestFunctionₗ vol Ω 2 ψ) = 0
+    rw [hℓ, W1p.gradient_ofTestFunctionₗ]
+    exact (integral_congr_ae ((gradientTestFunctionLp_apply_ae 2 ψ (mu := vol)).mono
+      fun _ hx ↦ by simp only [hx, aGrad])).trans (hu ψ hψ)
+  rw [hℓ] at hzero
+  have hsplit :
+      (∫ x in Ω, ⟪aGrad x + F x, W1p.gradient (v : W1p vol Ω 2) x⟫_ℝ) =
+        (∫ x in Ω, ⟪aGrad x, W1p.gradient (v : W1p vol Ω 2) x⟫_ℝ) +
+          ∫ x in Ω, ⟪F x, W1p.gradient (v : W1p vol Ω 2) x⟫_ℝ := by
+    simp_rw [inner_add_left]
+    exact integral_add (hmemA.integrable_inner (Lp.memLp _)) (hF.integrable_inner (Lp.memLp _))
+  rw [hsplit, add_eq_zero_iff_eq_neg] at hzero
+  rw [energyFormH1_zero_zero_eq_setIntegral]
+  refine (integral_congr_ae (.of_forall fun x ↦ ?_)).trans hzero
+  simp only [matrixBilinearForm_apply, dotProduct_matrixOfCLM_mulVec, aGrad]
+  exact real_inner_comm _ _
+
+/-- Positive finite Lebesgue exponents convert the powered seminorm to its defining integral. -/
+private lemma eLpNorm_rpow_eq_lintegral_eNorm_rpow {p : ℝ≥0∞}
+    (h₀ : p ≠ 0) (h₁ : p ≠ ⊤) {μ : Measure Space} {g : Space → Space}
+    (hg : AEStronglyMeasurable g μ) :
+    (eLpNorm g p μ) ^ p.toReal = ∫⁻ x, ‖g x‖ₑ ^ p.toReal ∂μ := by
+  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal h₀ h₁ hg, ← ENNReal.rpow_mul,
+    one_div, inv_mul_cancel₀ (ENNReal.toReal_pos h₀ h₁).ne', ENNReal.rpow_one]
+
+/-- The normalized square integral, raised to a positive power, in terms of the `L²` norm. -/
+private lemma meyers_gradient_average_eq {q : ℝ} (hq : 0 ≤ q) {g : Space → Space}
+    (hg : AEStronglyMeasurable g (Measure.restrict vol (ball 0 2))) :
+    ((⨍⁻ x in ball (0 : Space) 2, ‖g x‖ₑ ^ (2 : ℝ)) ^ (q / 2)) =
+      ((vol (ball 0 2))⁻¹) ^ (q / 2) *
+        (eLpNorm g 2 (Measure.restrict vol (ball 0 2))) ^ q := by
+  let G₂ := eLpNorm g 2 (Measure.restrict vol (ball 0 2))
+  have h₂ : (∫⁻ x in ball (0 : Space) 2, ‖g x‖ₑ ^ (2 : ℝ)) = G₂ ^ (2 : ℝ) := by
+    simpa only [G₂, ENNReal.toReal_ofNat] using
+      (eLpNorm_rpow_eq_lintegral_eNorm_rpow two_ne_zero ENNReal.ofNat_ne_top hg).symm
+  rw [setLAverage_eq, h₂, div_eq_mul_inv,
+    ENNReal.mul_rpow_of_nonneg _ _ (div_nonneg hq zero_le_two),
+    ← ENNReal.rpow_mul]
+  rw [show 2 * (q / 2) = q by ring]
+  exact mul_comm _ _
+
+/-- The normalized forcing integral in terms of the `Lᵖ` norm and ellipticity constant. -/
+private lemma meyers_forcing_average_eq {q ell : ℝ} (hq : 0 < q) (hell : 0 < ell)
+    {F : Space → Space} (hF : MemLp F (ENNReal.ofReal q) (Measure.restrict vol (ball 0 2))) :
+    (⨍⁻ x in ball (0 : Space) 2, (‖F x‖ₑ / ENNReal.ofReal ell) ^ q) =
+      ((ENNReal.ofReal ell)⁻¹ ^ q / vol (ball 0 2)) *
+        (eLpNorm F (ENNReal.ofReal q) (Measure.restrict vol (ball 0 2))) ^ q := by
+  let P := ENNReal.ofReal q
+  let F₂ := eLpNorm F P (Measure.restrict vol (ball 0 2))
+  let J := (ENNReal.ofReal ell)⁻¹ ^ q
+  have hJ : J ≠ ⊤ := ENNReal.rpow_ne_top_of_nonneg hq.le
+    (ENNReal.inv_ne_top.mpr (ENNReal.ofReal_pos.mpr hell).ne')
+  have hP : P ≠ 0 := (ENNReal.ofReal_pos.mpr hq).ne'
+  have hF' : (∫⁻ x in ball (0 : Space) 2, ‖F x‖ₑ ^ q) = F₂ ^ q := by
+    simpa only [F₂, P, ENNReal.toReal_ofReal hq.le] using
+      (eLpNorm_rpow_eq_lintegral_eNorm_rpow hP ENNReal.ofReal_ne_top hF.aestronglyMeasurable).symm
+  simp only [setLAverage_eq, div_eq_mul_inv, ENNReal.mul_rpow_of_nonneg _ _ hq.le]
+  rw [lintegral_mul_const' _ _ hJ, hF']
+  dsimp only [F₂, P]
+  ring
+
+/-- Converting the normalized Meyers estimate on the two balls into unnormalized `Lᵖ` norms. -/
+private lemma exists_eLpNorm_le_of_meyers_average {q ell : ℝ} (hq : 2 < q) (hell : 0 < ell)
+    (B : ℝ≥0) :
+    ∃ C : ℝ, 0 < C ∧
+      ∀ g F : Space → Space,
+      AEStronglyMeasurable g (Measure.restrict vol (ball 0 2)) →
+      MemLp F (ENNReal.ofReal q) (Measure.restrict vol (ball 0 2)) →
+      (⨍⁻ x in ball (0 : Space) 1, ‖g x‖ₑ ^ q) ≤
+          B * ((⨍⁻ x in ball (0 : Space) 2, ‖g x‖ₑ ^ (2 : ℝ)) ^ (q / 2) +
+            ⨍⁻ x in ball (0 : Space) 2, (‖F x‖ₑ / ENNReal.ofReal ell) ^ q) →
+      eLpNorm g (ENNReal.ofReal q) (Measure.restrict vol (ball 0 1)) ≤
+        ENNReal.ofReal C * (eLpNorm g 2 (Measure.restrict vol (ball 0 2)) +
+          eLpNorm F (ENNReal.ofReal q) (Measure.restrict vol (ball 0 2))) := by
+  let P := ENNReal.ofReal q
+  have hq₀ : 0 < q := by linarith
+  have hP : P ≠ 0 := (ENNReal.ofReal_pos.mpr hq₀).ne'
+  let V : ℝ≥0∞ := vol (ball 0 1)
+  let W : ℝ≥0∞ := vol (ball 0 2)
+  let J := (ENNReal.ofReal ell)⁻¹ ^ q
+  let T := V * B * ((W⁻¹) ^ (q / 2) + J / W)
+  have hV : V ≠ ⊤ := measure_ball_lt_top.ne
+  have hV₀ : V ≠ 0 := (measure_ball_pos (μ := vol) 0 one_pos).ne'
+  have hW : W ≠ 0 := (measure_ball_pos (μ := vol) 0 two_pos).ne'
+  have hJ : J ≠ ⊤ := ENNReal.rpow_ne_top_of_nonneg hq₀.le
+    (ENNReal.inv_ne_top.mpr (ENNReal.ofReal_pos.mpr hell).ne')
+  have hT : T ≠ ⊤ := ENNReal.mul_ne_top (ENNReal.mul_ne_top hV ENNReal.coe_ne_top)
+    (ENNReal.add_ne_top.mpr ⟨ENNReal.rpow_ne_top_of_nonneg (by positivity)
+      (ENNReal.inv_ne_top.mpr hW), ENNReal.div_ne_top hJ hW⟩)
+  let C := (T ^ q⁻¹).toReal + 1
+  have hC : 0 < C := by dsimp [C]; positivity
+  have hC' : T ^ q⁻¹ ≤ ENNReal.ofReal C := by
+    rw [← ENNReal.ofReal_toReal (ENNReal.rpow_ne_top_of_nonneg (inv_nonneg.mpr hq₀.le) hT)]
+    exact ENNReal.ofReal_le_ofReal (by dsimp [C]; linarith)
+  refine ⟨C, hC, fun g F hmg hF h ↦ ?_⟩
+  let G₁ := eLpNorm g P (Measure.restrict vol (ball 0 1))
+  let G₂ := eLpNorm g 2 (Measure.restrict vol (ball 0 2))
+  let F₂ := eLpNorm F P (Measure.restrict vol (ball 0 2))
+  have hsub : ball (0 : Space) 1 ⊆ ball 0 2 := ball_subset_ball one_le_two
+  have hmg₁ : AEStronglyMeasurable g (Measure.restrict vol (ball 0 1)) :=
+    hmg.mono_measure (Measure.restrict_mono hsub le_rfl)
+  have h₁ : (∫⁻ x in ball (0 : Space) 1, ‖g x‖ₑ ^ q) = G₁ ^ q := by
+    simpa only [G₁, P, ENNReal.toReal_ofReal hq₀.le] using
+      (eLpNorm_rpow_eq_lintegral_eNorm_rpow hP ENNReal.ofReal_ne_top hmg₁).symm
+  rw [meyers_forcing_average_eq hq₀ hell hF, meyers_gradient_average_eq hq₀.le hmg,
+    setLAverage_eq, h₁] at h
+  have hpow : G₁ ^ q ≤ T * (G₂ + F₂) ^ q := by
+    calc
+      G₁ ^ q ≤ V * (B * ((W⁻¹) ^ (q / 2) * G₂ ^ q + (J / W) * F₂ ^ q)) :=
+        (ENNReal.div_le_iff' hV₀ hV).mp h
+      _ ≤ V * (B * ((W⁻¹) ^ (q / 2) * (G₂ + F₂) ^ q + (J / W) * (G₂ + F₂) ^ q)) := by
+        gcongr <;> simp
+      _ = T * (G₂ + F₂) ^ q := by dsimp [T]; ring
+  have hh := ENNReal.rpow_le_rpow hpow (inv_nonneg.mpr hq₀.le)
+  rw [ENNReal.mul_rpow_of_nonneg _ _ (inv_nonneg.mpr hq₀.le), ← ENNReal.rpow_mul,
+    ← ENNReal.rpow_mul, mul_inv_cancel₀ hq₀.ne', ENNReal.rpow_one, ENNReal.rpow_one] at hh
+  exact hh.trans (mul_le_mul_of_nonneg_right hC' bot_le)
+
+/-- **33.9**: a local Meyers estimate, including divergence-form inhomogeneity. -/
+theorem meyers_higherIntegrability {d : ℕ} (hd : 0 < d) {ell Λ : ℝ} :
+    ∃ ε C : ℝ, 0 < ε ∧ 0 < C ∧
+    ∀ (A : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin d))
+      (F : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d))
+      (u : TauCeti.W1p volume (euclideanOpenBall d 2) 2),
+      Measurable A → IsUniformlyEllipticOn A ell Λ (Metric.ball 0 2) →
+      MemLp F (ENNReal.ofReal (2 + ε)) (volume.restrict (Metric.ball 0 2)) →
+      IsWeakEllipticSolution (euclideanOpenBall d 2) A F u →
+      MemLp ((TauCeti.W1p.gradient u) : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d))
+        (ENNReal.ofReal (2 + ε)) (volume.restrict (Metric.ball 0 1)) ∧
+      eLpNorm (TauCeti.W1p.gradient u) (ENNReal.ofReal (2 + ε))
+        (volume.restrict (Metric.ball 0 1)) ≤
+        ENNReal.ofReal C * (eLpNorm (TauCeti.W1p.gradient u) 2
+          (volume.restrict (Metric.ball 0 2)) +
+          eLpNorm F (ENNReal.ofReal (2 + ε)) (volume.restrict (Metric.ball 0 2))) := by
+  let : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
+  by_cases hell : 0 < ell
+  · let K := Λ / ell
+    obtain ⟨ε, hε, hM⟩ := exists_setLAverage_enorm_gradient_rpow_le_divergence
+      (mu := (volume : Measure (EuclideanSpace ℝ (Fin d)))) K
+    obtain ⟨B, hB⟩ := hM ε hε le_rfl
+    let q := 2 + ε
+    have hq : 2 < q := by dsimp [q]; linarith
+    obtain ⟨C, hC, hnorm⟩ := exists_eLpNorm_le_of_meyers_average (d := d) hq hell B
+    refine ⟨ε, C, hε, hC, fun A F u hmA hA hF hu ↦ ?_⟩
+    let Ω := euclideanOpenBall d 2
+    have hΩ : (Ω : Set (EuclideanSpace ℝ (Fin d))) = ball 0 2 := rfl
+    let μ := (volume : Measure (EuclideanSpace ℝ (Fin d))).restrict Ω
+    let : IsFiniteMeasure μ := ⟨by rw [Measure.restrict_apply_univ, hΩ]; exact measure_ball_lt_top⟩
+    have hp₂ : (2 : ℝ≥0∞) ≤ ENNReal.ofReal q := by
+      simpa only [ENNReal.ofReal_ofNat] using ENNReal.ofReal_le_ofReal hq.le
+    have hFq : MemLp F (ENNReal.ofReal q) μ := hF
+    have hF₂ : MemLp F 2 μ := hFq.mono_exponent hp₂
+    have hm : Measurable (fun x ↦ matrixOfCLM (A x)) :=
+      measurable_pi_iff.mpr fun i ↦ measurable_pi_iff.mpr fun j ↦
+        measurable_matrixOfCLM_apply hmA i j
+    have ha : AEStronglyMeasurable (fun x ↦ matrixOfCLM (A x)) μ := by
+      have : TopologicalSpace.PseudoMetrizableSpace (Matrix (Fin d) (Fin d) ℝ) :=
+        inferInstanceAs (TopologicalSpace.PseudoMetrizableSpace (Fin d → Fin d → ℝ))
+      have : SecondCountableTopology (Matrix (Fin d) (Fin d) ℝ) :=
+        inferInstanceAs (SecondCountableTopology (Fin d → Fin d → ℝ))
+      exact hm.aestronglyMeasurable
+    have hK : Λ ≤ K * ell := le_of_eq (div_mul_cancel₀ Λ hell.ne').symm
+    have hA' := uniformlyEllipticOn_matrixOfCLM hA
+    have hv := hu.energyFormH1_eq_neg_integral hA hmA hF₂
+    have hsmall : (2 : ℝ) / 2 = 1 := by norm_num
+    have hG := Lp.memLp (TauCeti.W1p.gradient u)
+    have h := hB (u := u) hA' hK ha hF₂ hv (x₀ := 0) (R := 2) (by rw [hΩ])
+    rw [hsmall] at h
+    have hh := hnorm (TauCeti.W1p.gradient u) F hG.aestronglyMeasurable hF h
+    refine ⟨?_, hh⟩
+    exact hh.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top
+      (ENNReal.add_lt_top.mpr ⟨hG.eLpNorm_lt_top, hF.eLpNorm_lt_top⟩))
+  · exact ⟨1, 1, one_pos, one_pos, fun _ _ _ _ h _ _ ↦ (hell h.1).elim⟩
+
+end Meyers
 
 /-- The symmetric part of the coordinate matrix of a measurable field is strongly measurable. -/
 private lemma aestronglyMeasurable_symmMatrix {d : ℕ}
@@ -836,6 +1043,66 @@ theorem krylov_safonov_classical {d : ℕ} (hd : 0 < d) {ell Λ : ℝ} :
   · refine ⟨1 / 2, 1, by positivity, by norm_num, one_pos, fun A u hEll _hu _heq ↦ ?_⟩
     exact absurd ⟨hEll.1, hEll.2.1⟩ hEL
 
+/-- A finite Hölder gauge furnishes simultaneous size and Hölder bounds. -/
+private lemma holderOnWith_and_norm_le_of_gauge {E F : Type*} [MetricSpace E] [NormedAddCommGroup F]
+    {α : ℝ≥0} {f : E → F} {s : Set E} (h : holderGaugeOn α f s ≠ ∞) :
+    let C := (holderGaugeOn α f s).toNNReal
+    HolderOnWith C α f s ∧ ∀ x ∈ s, ‖f x‖ ≤ C := by
+  dsimp only
+  constructor
+  · apply holderSeminormOn_le_coe_iff.mp
+    rw [ENNReal.coe_toNNReal h]
+    exact le_add_self
+  · intro x hx
+    exact (ENNReal.ofReal_le_iff_le_toReal h).mp
+      ((ofReal_norm_le_uniformGaugeOn hx).trans le_self_add)
+
+/-- Taking an entry of a matrix in the orthonormal basis preserves a Hölder bound. -/
+private lemma holderOnWith_matrixOfCLM_entry {d : ℕ} {α L : ℝ≥0}
+    {S : Set (EuclideanSpace ℝ (Fin d))}
+    {A : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin d)}
+    (hA : HolderOnWith L α A S) (i j : Fin d) :
+    HolderOnWith L α (fun x ↦ matrixOfCLM (A x) i j) S := by
+  refine HolderOnWith.of_dist_le fun x hx y hy ↦ ?_
+  rw [Real.dist_eq, matrixOfCLM, matrixOfCLM, ← inner_sub_right, ← sub_apply]
+  have he (k : Fin d) : ‖euclideanUnitVector k‖ = 1 := by simp [euclideanUnitVector]
+  calc
+    _ ≤ ‖euclideanUnitVector i‖ * ‖(A x - A y) (euclideanUnitVector j)‖ :=
+      abs_real_inner_le_norm _ _
+    _ ≤ ‖A x - A y‖ := by
+      simpa only [he, one_mul, mul_one] using (A x - A y).le_opNorm (euclideanUnitVector j)
+    _ ≤ _ := by simpa only [dist_eq_norm] using hA.dist_le hx hy
+
+/-- Bounds for the first two jet components give the full `C^{2,α}` gauge. -/
+private lemma cTwoHolderGauge_le_of_jet_bounds {d : ℕ} {α N M : ℝ≥0}
+    {u : EuclideanSpace ℝ (Fin d) → ℝ} {S : Set (EuclideanSpace ℝ (Fin d))}
+    (hU : ∀ x ∈ S, ‖u x‖ ≤ M)
+    (hH : HolderOnWith N α (iteratedFDeriv ℝ 2 u) S)
+    (hD : ∀ x ∈ S, ‖fderiv ℝ u x‖ ≤ N ∧ ‖iteratedFDeriv ℝ 2 u x‖ ≤ N) :
+    cTwoHolderGauge α u S ≤ ((M + N + (N + N) : ℝ≥0) : ℝ≥0∞) := by
+  rw [cTwoHolderGauge_def, holderGaugeOn_def]
+  push_cast
+  refine add_le_add (add_le_add (uniformGaugeOn_le_iff.mpr ?_) (uniformGaugeOn_le_iff.mpr ?_))
+    (add_le_add (uniformGaugeOn_le_iff.mpr ?_) (holderSeminormOn_le_coe_iff.mpr ?_))
+  · intro x hx
+    exact (ENNReal.ofReal_le_iff_le_toReal ENNReal.coe_ne_top).mpr (hU x hx)
+  · intro x hx
+    exact (ENNReal.ofReal_le_iff_le_toReal ENNReal.coe_ne_top).mpr (hD x hx).1
+  · intro x hx
+    apply (ENNReal.ofReal_le_iff_le_toReal ENNReal.coe_ne_top).mpr
+    rw [← norm_iteratedFDeriv_one (𝕜 := ℝ), norm_iteratedFDeriv_fderiv]
+    exact (hD x hx).2
+  · exact (TauCeti.holderOnWith_fderiv_fderiv_iff_iteratedFDeriv_two u).mpr hH
+
+/-- Combine the components of the jet bound into one multiple of the data gauges. -/
+private lemma schauderJetGauge_bound {C M K : ℝ≥0} :
+    M + C * (M + K) + (C * (M + K) + C * (M + K)) ≤ (1 + 3 * C) * (M + K) := by
+  calc
+    _ ≤ (M + K) + C * (M + K) + (C * (M + K) + C * (M + K)) := by
+      gcongr
+      exact le_self_add
+    _ = _ := by ring
+
 /-- **33.16**: localized variable-coefficient Schauder a priori estimate including lower orders. -/
 theorem interior_schauder {d : ℕ} (hd : 0 < d) {α ell Λ : ℝ}
     (hα : 0 < α) (hα1 : α < 1)
@@ -851,11 +1118,199 @@ theorem interior_schauder {d : ℕ} (hd : 0 < d) {α ell Λ : ℝ}
       cTwoHolderGauge α u (Metric.ball 0 1) ≤
         ENNReal.ofReal C *
           (uniformGaugeOn u (Metric.ball 0 2) + holderGaugeOn α f (Metric.ball 0 2)) := by
-  sorry
+  cases d with
+  | zero => exact (Nat.not_lt_zero 0 hd).elim
+  | succ n =>
+    let α' : ℝ≥0 := ⟨α, hα.le⟩
+    let S := ball (0 : EuclideanSpace ℝ (Fin (n + 1))) 2
+    let Kₐ := (holderGaugeOn α A S).toNNReal
+    let Kᵦ := (holderGaugeOn α b S).toNNReal
+    let K𝒸 := (holderGaugeOn α c S).toNNReal
+    let L := max Kₐ (max Kᵦ K𝒸)
+    let B := max Kᵦ K𝒸
+    have hAH' : HolderOnWith Kₐ α' A S := (holderOnWith_and_norm_le_of_gauge (α := α') hAH).1
+    have hb' : HolderOnWith Kᵦ α' b S ∧ ∀ x ∈ S, ‖b x‖ ≤ Kᵦ :=
+      holderOnWith_and_norm_le_of_gauge (α := α') hbH
+    have hc' : HolderOnWith K𝒸 α' c S ∧ ∀ x ∈ S, ‖c x‖ ≤ K𝒸 :=
+      holderOnWith_and_norm_le_of_gauge (α := α') hcH
+    have hBL : B ≤ L := le_max_right _ _
+    have hbB : Kᵦ ≤ B := le_max_left _ _
+    have hcB : K𝒸 ≤ B := le_max_right _ _
+    obtain ⟨C, hC, hbound⟩ := exists_interior_schauder_bound (n := n) (α := α') hα hα1 ell Λ L B
+    let D : ℝ≥0 := 1 + 3 * C
+    refine ⟨D, by dsimp [D]; positivity, fun u f hu hf heq ↦ ?_⟩
+    by_cases huf : uniformGaugeOn u S = ∞
+    · change _ ≤ ENNReal.ofReal (D : ℝ) * (uniformGaugeOn u S + holderGaugeOn α f S)
+      rw [huf, top_add, ENNReal.mul_top (ENNReal.ofReal_pos.mpr (by dsimp [D]; positivity)).ne']
+      exact le_top
+    let M := (uniformGaugeOn u S).toNNReal
+    let K := (holderGaugeOn α f S).toNNReal
+    have hU (x) (hx : x ∈ S) : ‖u x‖ ≤ M := norm_le_toReal_uniformGaugeOn huf hx
+    have hF : HolderOnWith K α' f S := (holderOnWith_and_norm_le_of_gauge (α := α') hf).1
+    have hFD : HolderOnWith K α' (fun x ↦ (∑ i, ∑ j, matrixOfCLM (A x) i j *
+        fderiv ℝ (fderiv ℝ u) x (EuclideanSpace.single i 1) (EuclideanSpace.single j 1)) +
+          fderiv ℝ u x (b x) + c x * u x) S := by
+      refine hF.congr fun x hx ↦ ?_
+      rw [← heq x hx, linearEllipticExpression_def,
+        nondivergencePrincipal_matrix_eq A (hu.contDiffAt (isOpen_ball.mem_nhds hx))]
+    have h := hbound (uniformlyEllipticOn_matrixOfCLM hA)
+      (fun i j ↦ (holderOnWith_matrixOfCLM_entry hAH' i j).mono_const (le_max_left _ _))
+      (hb'.1.mono_const (hbB.trans hBL)) (hc'.1.mono_const (hcB.trans hBL))
+      (fun x hx ↦ (hb'.2 x hx).trans (NNReal.coe_le_coe.mpr hbB))
+      (fun x hx ↦ (hc'.2 x hx).trans (NNReal.coe_le_coe.mpr hcB)) hu hU hFD
+    have hsub : ball (0 : EuclideanSpace ℝ (Fin (n + 1))) 1 ⊆ closedBall 0 1 :=
+      ball_subset_closedBall
+    have hU₁ (x) (hx : x ∈ ball (0 : EuclideanSpace ℝ (Fin (n + 1))) 1) : ‖u x‖ ≤ M :=
+      hU x (ball_subset_ball (by norm_num) hx)
+    have hEst := cTwoHolderGauge_le_of_jet_bounds hU₁ (h.1.mono hsub) (fun x hx ↦ h.2 x (hsub hx))
+    refine hEst.trans ?_
+    have hN := ENNReal.coe_mono (schauderJetGauge_bound (C := C) (M := M) (K := K))
+    change _ ≤ ENNReal.ofReal (D : ℝ) * (uniformGaugeOn u S + holderGaugeOn α f S)
+    rw [ENNReal.ofReal_coe_nnreal, ← ENNReal.coe_toNNReal huf, ← ENNReal.coe_toNNReal hf]
+    simpa only [D, ENNReal.coe_mul, ENNReal.coe_add] using hN
 
+section InteriorHessian
+
+open TauCeti TopologicalSpace
+
+variable {d : ℕ}
+
+local notation "Space" => EuclideanSpace ℝ (Fin d)
+local notation "vol" => (volume : Measure Space)
+
+local notation "Middle" => euclideanOpenBall d (3 / 2)
+local notation "middleMeasure" => Measure.restrict vol (Middle : Set Space)
+
+private lemma hessian_closedBall_subset_middle : closedBall (0 : Space) 1 ⊆ Middle :=
+  closedBall_subset_ball (by norm_num : (1 : ℝ) < 3 / 2)
+
+private lemma hessian_middle_subset_ball : (Middle : Set Space) ⊆ ball 0 2 :=
+  ball_subset_ball (by norm_num : (3 : ℝ) / 2 ≤ 2)
+
+variable {P : ℝ≥0∞} [Fact (1 ≤ P)]
+
+/-- Transfer the interior Sobolev estimate from coordinate matrices to endomorphism fields. -/
+private lemma exists_bundledInteriorHessian_bound (hP : 1 < P) (hPtop : P ≠ ⊤) {ell Λ : ℝ}
+    {A : Space → Space →L[ℝ] Space} {b : Space → Space} {c : Space → ℝ}
+    (hA : IsUniformlyEllipticOn A ell Λ (ball 0 2)) (hAc : ContinuousOn A (ball 0 2))
+    (hb : Measurable b) (hc : Measurable c)
+    (hbb : uniformGaugeOn b (ball 0 2) ≠ ⊤) (hcb : uniformGaugeOn c (ball 0 2) ≠ ⊤) :
+    ∃ C > 0, ∀ (w : Wkp vol Middle P 2) (f : Lp ℝ P middleMeasure),
+      (∀ᵐ x ∂middleMeasure,
+        ∑ i, ∑ j, matrixOfCLM (A x) i j *
+          ⟪Wkp.iteratedGradient 1 w x (EuclideanSpace.single i 1), EuclideanSpace.single j 1⟫_ℝ +
+          ⟪b x, Wkp.iteratedGradient 0 (Wkp.lowerOrder 1 w) x⟫_ℝ +
+          c x * Wkp.value 2 w x = f x) →
+      lpNorm (Wkp.iteratedGradient 1 w) P (Measure.restrict vol (closedBall 0 1)) ≤
+        C * (‖f‖ + ‖Wkp.value 2 w‖) := by
+  let Ω := Middle
+  let U := ball (0 : Space) 2
+  let K := closedBall (0 : Space) 1
+  let μ := middleMeasure
+  have hKU : K ⊆ U := closedBall_subset_ball (by norm_num)
+  have hKΩ : K ⊆ Ω := hessian_closedBall_subset_middle
+  have hΩU : (Ω : Set Space) ⊆ U := hessian_middle_subset_ball
+  let a := fun x ↦ matrixOfCLM (A x)
+  have hmatrix : Continuous (matrixOfCLM (d := d)) := by
+    refine continuous_pi fun i ↦ continuous_pi fun j ↦ ?_
+    exact (innerSL ℝ (euclideanUnitVector i)).continuous.comp
+      (ContinuousLinearMap.apply ℝ Space (euclideanUnitVector j)).continuous
+  have hac : ContinuousOn a U := hmatrix.comp_continuousOn hAc
+  have ha : AEStronglyMeasurable a μ := by
+    have : TopologicalSpace.PseudoMetrizableSpace (Matrix (Fin d) (Fin d) ℝ) :=
+      inferInstanceAs (TopologicalSpace.PseudoMetrizableSpace (Fin d → Fin d → ℝ))
+    have : SecondCountableTopology (Matrix (Fin d) (Fin d) ℝ) :=
+      inferInstanceAs (SecondCountableTopology (Fin d → Fin d → ℝ))
+    exact (hac.mono hΩU).aestronglyMeasurable Ω.isOpen.measurableSet
+  obtain ⟨C, hC⟩ :=
+    exists_lpNorm_iteratedGradient_le_of_sum_mul_inner_add_inner_add_mul_eq_of_continuousAt
+      hP hPtop (Omega := Ω) (isCompact_closedBall _ _) hKΩ ha
+      (fun x hx ↦ hac.continuousAt (isOpen_ball.mem_nhds (hKU hx)))
+      (fun x hx ↦ ⟨ell, hA.1, fun ξ ↦ by
+        simpa only [a, matrixOfCLM_toQuadraticForm] using (hA.2.2 x (hKU hx)).1 ξ⟩)
+      hb.aestronglyMeasurable
+      ((ae_restrict_mem Ω.isOpen.measurableSet).mono
+        fun x hx ↦ norm_le_toReal_uniformGaugeOn hbb (hΩU hx))
+      hc.aestronglyMeasurable
+      ((ae_restrict_mem Ω.isOpen.measurableSet).mono fun x hx ↦ by
+        simpa only [Real.norm_eq_abs] using norm_le_toReal_uniformGaugeOn hcb (hΩU hx))
+  let C₀ := max C 1
+  have hC₀ : 0 < C₀ := zero_lt_one.trans_le (le_max_right _ _)
+  exact ⟨C₀, hC₀, fun w f h ↦ (hC w f h).trans
+    (mul_le_mul_of_nonneg_right (le_max_left C 1) (add_nonneg (norm_nonneg _) (norm_nonneg _)))⟩
+
+/-- The bundled elliptic expression agrees almost everywhere with the classical one. -/
+private lemma bundledInteriorHessian_eq {A : Space → Space →L[ℝ] Space}
+    {b : Space → Space} {c u : Space → ℝ} (hu : ContDiffOn ℝ 2 u Middle)
+    {w : Wkp vol Middle P 2} (hw : (Wkp.value 2 w : Space → ℝ) =ᵐ[middleMeasure] u)
+    {f : Lp ℝ P middleMeasure} (hf : (f : Space → ℝ) =ᵐ[middleMeasure]
+      linearEllipticExpression A b c u) :
+    ∀ᵐ x ∂middleMeasure,
+      ∑ i, ∑ j, matrixOfCLM (A x) i j *
+        ⟪Wkp.iteratedGradient 1 w x (EuclideanSpace.single i 1), EuclideanSpace.single j 1⟫_ℝ +
+        ⟪b x, Wkp.iteratedGradient 0 (Wkp.lowerOrder 1 w) x⟫_ℝ +
+        c x * Wkp.value 2 w x = f x := by
+  have hgrad :
+      (Wkp.iteratedGradient 0 (Wkp.lowerOrder 1 w) : Space → Space) =ᵐ[middleMeasure]
+        gradient u := by
+    have hw₁ : (Wkp.value 1 (Wkp.lowerOrder 1 w) : Space → ℝ) =ᵐ[middleMeasure] u := by
+      rw [← Wkp.value_succ]
+      exact hw
+    simpa only [iteratedGradientChain_zero] using Wkp.iteratedGradient_ae_eq_of_contDiffOn
+      0 (Wkp.lowerOrder 1 w) (hu.of_le (by norm_num)) hw₁
+  have hess := Wkp.iteratedGradient_one_single_apply_ae_eq_of_contDiffOn w hu hw
+  filter_upwards [ae_restrict_mem (Middle).isOpen.measurableSet, hw, hess, hgrad, hf]
+    with x hx hv hD hg hf'
+  have hux := hu.contDiffAt ((Middle).isOpen.mem_nhds hx)
+  have hsymm := hux.isSymmSndFDerivAt (by simp)
+  rw [hf', hv, hg, ← real_inner_comm (b x), inner_gradient_left,
+    linearEllipticExpression, nondivergencePrincipal_matrix_eq A hux]
+  congr 2
+  refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
+  simp only [EuclideanSpace.inner_single_right, RCLike.conj_to_real, one_mul]
+  rw [hD j i, hsymm]
+
+/-- Transfer the bundled real-norm estimate to the extended classical norms. -/
+private lemma eLpNorm_hessian_le_of_bundledEstimate {u f : Space → ℝ}
+    (hu : ContDiffOn ℝ 2 u Middle) (hf : MemLp f P middleMeasure)
+    {w : Wkp vol Middle P 2} (hw : (Wkp.value 2 w : Space → ℝ) =ᵐ[middleMeasure] u)
+    {C : ℝ} (hC : 0 ≤ C)
+    (h : lpNorm (Wkp.iteratedGradient 1 w) P (Measure.restrict vol (closedBall 0 1)) ≤
+      C * (‖hf.toLp f‖ + ‖Wkp.value 2 w‖)) :
+    eLpNorm (fderiv ℝ (fderiv ℝ u)) P (Measure.restrict vol (ball 0 1)) ≤
+      ENNReal.ofReal C * (eLpNorm f P middleMeasure + eLpNorm u P middleMeasure) := by
+  let H := Wkp.iteratedGradient 1 w
+  have hHK : MemLp H P (Measure.restrict vol (closedBall 0 1)) :=
+    (Lp.memLp H).mono_measure (Measure.restrict_mono hessian_closedBall_subset_middle le_rfl)
+  have hminor := Measure.restrict_mono (μ := vol)
+    (ball_subset_closedBall (x := (0 : Space)) (ε := 1)) le_rfl
+  have hH₁ : MemLp H P (Measure.restrict vol (ball 0 1)) := hHK.mono_measure hminor
+  have hsub : ball (0 : Space) 1 ⊆ Middle :=
+    ball_subset_closedBall.trans hessian_closedBall_subset_middle
+  have hDu : ContDiffOn ℝ 1 (fderiv ℝ u) Middle :=
+    hu.fderiv_of_isOpen (Middle).isOpen (by norm_num)
+  have hD : ContinuousOn (fderiv ℝ (fderiv ℝ u)) Middle :=
+    hDu.continuousOn_fderiv_of_isOpen (Middle).isOpen le_rfl
+  have hHeq : eLpNorm (fderiv ℝ (fderiv ℝ u)) P (Measure.restrict vol (ball 0 1)) =
+      eLpNorm H P (Measure.restrict vol (ball 0 1)) := by
+    have hAE := (Wkp.iteratedGradient_ae_eq_of_contDiffOn 1 w hu hw).filter_mono
+      (ae_mono (Measure.restrict_mono hsub le_rfl))
+    refine eLpNorm_congr_norm_ae (f := fderiv ℝ (fderiv ℝ u))
+      ((hD.mono hsub).aestronglyMeasurable isOpen_ball.measurableSet)
+      hH₁.aestronglyMeasurable (hAE.mono fun x hx ↦ ?_)
+    rw [show H x = iteratedGradientChain u 1 x from hx, norm_iteratedGradientChain,
+      ← norm_iteratedFDeriv_fderiv (n := 1), norm_iteratedFDeriv_one]
+  have hn := ENNReal.ofReal_le_ofReal h
+  rw [ofReal_lpNorm hHK, ENNReal.ofReal_mul hC,
+    ENNReal.ofReal_add (norm_nonneg _) (norm_nonneg _), ofReal_norm, ofReal_norm,
+    Lp.eNorm_def, Lp.eNorm_def, eLpNorm_congr_ae hf.coeFn_toLp, eLpNorm_congr_ae hw] at hn
+  rw [hHeq]
+  exact (eLpNorm_mono_measure H hminor).trans hn
+
+set_option linter.unusedVariables false in
 /-- **33.18**, the classical interior a priori `W^{2,p}` estimate for `C²` functions, with
 continuous principal coefficients and bounded measurable lower-order coefficients. -/
-theorem interior_hessian_Lp {d : ℕ} (hd : 0 < d) {p : ℝ} (hp : 1 < p)
+theorem interior_hessian_Lp (hd : 0 < d) {p : ℝ} (hp : 1 < p)
     {ell Λ : ℝ}
     (A : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin d))
     (b : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d)) (c : EuclideanSpace ℝ (Fin d) → ℝ)
@@ -870,37 +1325,36 @@ theorem interior_hessian_Lp {d : ℕ} (hd : 0 < d) {p : ℝ} (hp : 1 < p)
         ENNReal.ofReal C * (eLpNorm (linearEllipticExpression A b c u) (ENNReal.ofReal p)
           (volume.restrict (Metric.ball 0 2)) +
           eLpNorm u (ENNReal.ofReal p) (volume.restrict (Metric.ball 0 2))) := by
-  sorry
+  let pₑ := ENNReal.ofReal p
+  have hpₑ : 1 < pₑ := by
+    simpa only [ENNReal.ofReal_one] using
+      (ENNReal.ofReal_lt_ofReal_iff (by positivity : 0 < p)).mpr hp
+  let : Fact (1 ≤ pₑ) := ⟨hpₑ.le⟩
+  obtain ⟨C, hC, hbnd⟩ := exists_bundledInteriorHessian_bound hpₑ ENNReal.ofReal_ne_top
+    hA hAc hb hc hbb hcb
+  refine ⟨C, hC, fun u hu ↦ ?_⟩
+  let f := linearEllipticExpression A b c u
+  let U := ball (0 : Space) 2
+  by_cases htop : eLpNorm f pₑ (Measure.restrict vol U) = ⊤
+  · change _ ≤ ENNReal.ofReal C *
+      (eLpNorm f pₑ (Measure.restrict vol U) + eLpNorm u pₑ (Measure.restrict vol U))
+    rw [htop, top_add, ENNReal.mul_top (ENNReal.ofReal_pos.mpr hC).ne']
+    exact le_top
+  have hμ := Measure.restrict_mono (μ := vol) hessian_middle_subset_ball le_rfl
+  have hf : MemLp f pₑ middleMeasure :=
+    (eLpNorm_mono_measure f hμ).trans_lt (lt_top_iff_ne_top.mpr htop)
+  obtain ⟨w, hw⟩ := Wkp.exists_value_ae_eq_of_contDiffOn_of_isCompact (mu := vol)
+    (p := pₑ) (Omega := Middle) 2 isOpen_ball hu (isCompact_closedBall _ _)
+    (ball_subset_closedBall (ε := 3 / 2)) (closedBall_subset_ball (by norm_num))
+  have huΩ : ContDiffOn ℝ 2 u Middle := hu.mono hessian_middle_subset_ball
+  have heq := bundledInteriorHessian_eq huΩ hw hf.coeFn_toLp
+  have h := eLpNorm_hessian_le_of_bundledEstimate huΩ hf hw hC.le
+    (hbnd w (hf.toLp f) heq)
+  refine h.trans ?_
+  exact mul_le_mul_of_nonneg_left (add_le_add (eLpNorm_mono_measure _ hμ)
+    (eLpNorm_mono_measure _ hμ)) bot_le
 
-/-- Weak `p`-harmonicity using the actual weak-gradient component of `W^{1,p}`.
-The identity is a Bochner integral, so a non-integrable integrand has integral `0`.
-The exponent uses `p.toReal`, and `ENNReal.toReal ⊤ = 0`. -/
-@[expose]
-def IsWeakPHarmonic {d : ℕ} {p : ℝ≥0∞} [Fact (1 ≤ p)]
-    (Ω : TopologicalSpace.Opens (EuclideanSpace ℝ (Fin d))) (u : TauCeti.W1p volume Ω p) : Prop :=
-  ∀ φ : EuclideanSpace ℝ (Fin d) → ℝ, IsCompactSmoothTestOn Ω φ →
-    ∫ x in Ω, ‖(TauCeti.W1p.gradient u) x‖ ^ (p.toReal - 2) *
-      ⟪(TauCeti.W1p.gradient u) x, gradient φ x⟫_ℝ = 0
+end InteriorHessian
 
-/-- The defining test identity of weak `p`-harmonicity. -/
-theorem isWeakPHarmonic_iff {d : ℕ} {p : ℝ≥0∞} [Fact (1 ≤ p)]
-    {Ω : TopologicalSpace.Opens (EuclideanSpace ℝ (Fin d))} {u : TauCeti.W1p volume Ω p} :
-    IsWeakPHarmonic Ω u ↔ ∀ φ : EuclideanSpace ℝ (Fin d) → ℝ, IsCompactSmoothTestOn Ω φ →
-      ∫ x in Ω, ‖(TauCeti.W1p.gradient u) x‖ ^ (p.toReal - 2) *
-        ⟪(TauCeti.W1p.gradient u) x, gradient φ x⟫_ℝ = 0 :=
-  Iff.rfl
-
-/-- **33.34**: local `C^{1,α}` representatives and the nonnegative Harnack inequality. -/
-theorem weakPHarmonic_regular {d : ℕ} (hd : 0 < d) {p : ℝ≥0∞} [Fact (1 ≤ p)]
-    (hp : 1 < p) (hp_top : p < ∞) : ∃ α C : ℝ, 0 < α ∧ α < 1 ∧ 0 < C ∧
-    ∀ u : TauCeti.W1p volume (euclideanOpenBall d 2) p,
-      IsWeakPHarmonic (euclideanOpenBall d 2) u →
-      ∃ v : EuclideanSpace ℝ (Fin d) → ℝ,
-        v =ᵐ[volume.restrict (Metric.ball 0 1)] (TauCeti.W1p.value u) ∧ ContDiffOn ℝ 1 v
-          (Metric.ball 0 1) ∧
-        holderSeminormOn α (fderiv ℝ v) (Metric.ball 0 1) ≠ ∞ ∧
-        ((∀ᵐ x ∂volume.restrict (Metric.ball 0 2), 0 ≤ (TauCeti.W1p.value u) x) →
-          sSup (v '' Metric.ball 0 1) ≤ C * sInf (v '' Metric.ball 0 1)) := by
-  sorry
 
 end CKMA
