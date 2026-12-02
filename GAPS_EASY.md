@@ -2,7 +2,7 @@
 
 [GAPS.md](GAPS.md) selects principal theorem statements of core mathematical
 analysis that are not proved in Mathlib or TauCeti. Neither library states the
-**59 statements** below. Each follows from results that the libraries do prove,
+**57 statements** below. Each follows from results that the libraries do prove,
 by a comparatively short argument: a combination of existing theorems, a
 specialization, a finite calculation, or a construction packaged in a new
 definition. They stay in `GAPS.md` because they belong to the core knowledge
@@ -14,8 +14,10 @@ The library revisions are those recorded in `GAPS.md`:
 - Mathlib `911003dd6dea5df215dff57f2717be762e11a6ca`
 - TauCeti `5cdecf40e99d5a5ad0833afff31f5b007d68a149`
 
-Both are dated 18 October 2026. Paths are relative to the root of the
-respective repository.
+Both are dated 18 October 2026. Sections 47–50 were rechecked on
+2 December 2026 against Mathlib `31ce06eaadf4a200c0e1407c5f10953cf606b8f8`
+and TauCeti `0c703d54281890e99b303ac2f25914c965a19b0a`, as also recorded
+there. Paths are relative to the root of the respective repository.
 
 ## How to read the entries
 
@@ -68,8 +70,7 @@ not thereby certified to lack a short proof.
 - **46.** 46.10 Koenigs linearization; 46.11 Böttcher's theorem.
 - **47.** 47.17 Korovkin theorem.
 - **48.** 48.6 Real and simple zeros; 48.14 Gauss quadrature; 48.34 Hausdorff theorem.
-- **49.** 49.6 Gamma multiplication beyond duplication; 49.13 Gauss equation; 49.30 Bessel generating function.
-- **50.** 50.23 Euler–Maclaurin formula.
+- **49.** 49.30 Bessel generating function; 49.40 Jacobi orthogonality.
 
 ---
 
@@ -1687,6 +1688,12 @@ on `ContinuousMap`; positivity and linearity; finite sums and limits.
 The nearby proof `bernsteinApproximation_uniform` in
 `Mathlib/Analysis/SpecialFunctions/Bernstein.lean` explicitly carries out
 the same near/far quadratic domination argument for Bernstein weights.
+TauCeti's `TauCeti.norm_sub_le_add_mul_min_dist_div` in
+`TauCeti/Analysis/Normed/Module/ModulusOfContinuity.lean` packages the
+near/far split in the linear form
+$|f(y)-f(x)|\le\varepsilon+2M\min(1,|y-x|/\delta)$; used instead of the
+quadratic bound, it needs $L_n(|t-x|)(x)\le(L_n1(x))^{1/2}(L_n((t-x)^2)(x))^{1/2}$,
+the Cauchy–Schwarz inequality for the positive functional.
 No general approximation theorem beyond this argument is required.
 
 ## 48. Orthogonal polynomials, moment problems, and spectral recurrences
@@ -1723,7 +1730,10 @@ bounds; `Polynomial.signRight_mul` and the parity information in
 `MeasureTheory.Measure.support_mem_ae` in
 `Mathlib/MeasureTheory/Measure/Support.lean`.
 The orthogonality assumption supplies the vanishing integral; no missing
-Jacobi-operator spectral theorem is used.
+Jacobi-operator spectral theorem is used. For the Laguerre family of
+TauCeti (`Polynomial.integral_laguerre_mul_laguerre_laguerreMeasure`,
+`Polynomial.laguerreMeasure`) the general statement then specializes at
+once; for `Polynomial.jacobiMeasure` the orthogonality is the gap 49.40.
 
 ### 48.14. Gauss quadrature
 
@@ -1770,8 +1780,9 @@ theorem is a prerequisite.
 **Statement.** It is a moment sequence on $[0,1]$
 exactly when $(-1)^k\Delta^ks_n\geq0$ for all $n,k\geq0$.
 Uniqueness of the representing measure follows from TauCeti's compact
-moment determinacy; missing is the existence of a representing
-measure for a completely monotone sequence.
+moment determinacy (`TauCeti.Measure.ext_of_forall_integral_pow_eq_of_support`);
+missing is the existence of a representing measure for a completely
+monotone sequence.
 
 **Argument.** Compactness of measures and finite Bernstein identities give the
 existence direction. Extending the sequence to a continuous completely
@@ -1808,63 +1819,16 @@ instance and `isCompact_setOfPred_finiteMeasure_eq_of_compactSpace` in
 bounded continuous functions in
 `Mathlib/MeasureTheory/Measure/ProbabilityMeasure.lean`;
 Bernstein polynomials in `Mathlib/RingTheory/Polynomial/Bernstein.lean`
-and polynomial differentiation. For uniqueness, the existing
-`Measure.ext_of_forall_integral_monomial_eq` in
-`TauCeti/Probability/Moments/CompactDeterminacy.lean` applies after the
-one-coordinate identification. This does not prove the unbounded-support
-Hamburger or Stieltjes existence theorems.
+and polynomial differentiation. For uniqueness,
+`TauCeti.Measure.ext_of_forall_integral_pow_eq_of_support` in
+`TauCeti/Probability/Moments/CompactDeterminacy.lean` applies directly
+to two finite measures on $\mathbb R$ carried by $[0,1]$. The forward
+difference $\Delta$ and its iterates are Mathlib's `fwdDiff`, with
+`fwdDiff_iter_eq_sum_shift` in `Mathlib/Algebra/Group/ForwardDiff.lean`.
+This does not prove the unbounded-support Hamburger or Stieltjes existence
+theorems.
 
 ## 49. Special functions, integral transforms, and classical formulae
-
-### 49.6. Gamma multiplication beyond duplication
-
-**Statement.** For integers
-$m\geq3$, prove
-$\prod_{j=0}^{m-1}\Gamma(z+j/m)
-=(2\pi)^{(m-1)/2}m^{1/2-mz}\Gamma(mz)$
-away from poles, with the corresponding meromorphic identity.
-The case $m=1$ is immediate and $m=2$ is Mathlib's duplication formula;
-neither is part of the selected gap.
-
-**Argument.** This is Mathlib's own duplication argument
-(`doublingGamma_eq_Gamma`, Bohr–Mollerup) with a different constant. The
-function
-$$
-f(x)=(2\pi)^{(1-m)/2}m^{x-1/2}\prod_{k=0}^{m-1}\Gamma\bigl((x+k)/m\bigr)
-$$
-is positive and log-convex on $(0,\infty)$ and satisfies $f(x+1)=xf(x)$. The
-constant $f(1)=1$ is Euler reflection (`Gamma_mul_Gamma_one_sub`) together
-with $\prod_{k=1}^{m-1}\sin(\pi k/m)=m/2^{m-1}$, from $X^m-1=\prod(X-\zeta)$
-(`X_pow_sub_one_eq_prod`) evaluated at $1$ and
-$|1-e^{2\pi ik/m}|=2\sin(\pi k/m)$. Meromorphic continuation is the same
-$1/\Gamma$ argument already used for duplication. Stirling's formula is not
-needed for the constant.
-
-**Library results.** Bohr–Mollerup and duplication in
-`Mathlib/Analysis/SpecialFunctions/Gamma/BohrMollerup.lean`;
-`Gamma_mul_Gamma_one_sub` in
-`Mathlib/Analysis/SpecialFunctions/Gamma/Beta.lean`;
-`X_pow_sub_one_eq_prod` in
-`Mathlib/RingTheory/Polynomial/Cyclotomic/Basic.lean`.
-
-### 49.13. Gauss equation
-
-**Statement.** $F(a,b;c;z)$ is the solution normalized
-by $F(0)=1$ of
-$z(1-z)y''+[c-(a+b+1)z]y'-aby=0$.
-Its singular points are regular singular at $0,1,\infty$.
-
-**Argument.** Mathlib already defines ${}_2F_1$ as the scalar series with
-radius $1$ and $F(0)=1$ (`ordinaryHypergeometric_zero`,
-`ordinaryHypergeometricSeries_radius_eq_one`). Termwise differentiation is
-`HasFPowerSeriesAt.deriv` / `hasDerivAt_tsum`. Substituting into
-$z(1-z)y''+[c-(a+b+1)z]y'-aby$ is Pochhammer coefficient arithmetic
-(`ascPochhammer_succ_eval`). Regular singular points at $0,1,\infty$ are the
-indicial data of that ODE.
-
-**Library results.** `Mathlib/Analysis/SpecialFunctions/OrdinaryHypergeometric.lean`
-(`ordinaryHypergeometric_zero`, `ordinaryHypergeometricSeries_radius_eq_one`);
-`HasFPowerSeriesAt.deriv`; `ascPochhammer_succ_eval`.
 
 ### 49.30. Bessel generating function
 
@@ -1882,45 +1846,60 @@ For $n\ge0$, grouping the terms with $r-s=n$ gives
 $$
 \sum_{s\ge0}\frac{(-1)^s(z/2)^{n+2s}}{s!(n+s)!}=J_n(z),
 $$
-directly from Mathlib's regularized hypergeometric definition and
+which is TauCeti’s series for $J_\nu$ at $\nu=n$ with
 $\Gamma(n+s+1)=(n+s)!$. Negative diagonals give
 $J_{-n}(z)=(-1)^nJ_n(z)$, already proved in Mathlib.
 On $|z|\le R$ and $0<a\le|t|\le b$, the absolute double series is bounded
 termwise by the product of the exponential series for $Rb/2$ and
 $R/(2a)$. Thus regrouping is legitimate and gives normal convergence
 on compact subannuli, including uniformity for $z$ in compact sets.
+TauCeti’s Bessel integral for integer order is the Fourier-coefficient
+form of the same identity and can serve as a check.
 
-**Library results.** `Complex.besselJ_def`, `Complex.besselJ_neg_int`
-in `Mathlib/Analysis/SpecialFunctions/Bessel.lean`;
-`Complex.regularizedHGFunCoeff` and the zero-upper-parameter series in
-`Mathlib/Analysis/SpecialFunctions/RegularizedHypergeometric.lean`;
+**Library results.** `Complex.hasSum_besselJ` and
+`Complex.integral_exp_I_mul_cos_mul_exp` in
+`TauCeti/Analysis/SpecialFunctions/Bessel/J.lean`;
+`Complex.besselJ_neg_int` in `Mathlib/Analysis/SpecialFunctions/Bessel.lean`;
 `NormedSpace.expSeries_div_hasSum_exp` in
 `Mathlib/Analysis/Normed/Algebra/Exponential.lean`;
 absolute-series product and regrouping in
 `Mathlib/Topology/Algebra/InfiniteSum/Ring.lean` and the corresponding
 normed-group sum theory. No general Laurent theorem is required here.
 
-## 50. Asymptotic analysis, resurgence, and perturbation
+### 49.40. Jacobi orthogonality
 
-### 50.23. Euler–Maclaurin formula
+**Statement.** For $\alpha,\beta>-1$, the Jacobi polynomials are
+orthogonal for $(1-x)^\alpha(1+x)^\beta dx$ on $(-1,1)$, with squared norm
+$\frac{2^{\alpha+\beta+1}\Gamma(n+\alpha+1)\Gamma(n+\beta+1)}
+{(2n+\alpha+\beta+1)n!\Gamma(n+\alpha+\beta+1)}$,
+interpreted continuously at removable parameter cases.
 
-**Statement.** For integers $m\leq n$ and smooth $f$,
-$$
-\sum_{k=m}^nf(k)=\int_m^nf(x)dx+\frac{f(m)+f(n)}2
-+\sum_{r=1}^p\frac{B_{2r}}{(2r)!}
-[f^{(2r-1)}(n)-f^{(2r-1)}(m)]+R_p.
-$$
-Here $R_p=-(2p)!^{-1}\int_m^n\widetilde B_{2p}(x)f^{(2p)}(x)dx$.
+**Argument.** The classical Rodrigues argument, in the form TauCeti
+already uses for the Laguerre family. By the Rodrigues formula,
+$w(x)P_n^{(\alpha,\beta)}(x)=\frac{(-1)^n}{2^nn!}\frac{d^n}{dx^n}
+\bigl[w(x)(1-x^2)^n\bigr]$ on $(-1,1)$, where $w=(1-x)^\alpha(1+x)^\beta$.
+For a polynomial $q$, integrate $q\cdot\frac{d^n}{dx^n}[w(1-x^2)^n]$ by
+parts $n$ times; the boundary terms vanish because the iterated
+derivatives of order $<n$ are continuous on $[-1,1]$ and vanish at
+$\pm1$ when $\alpha,\beta>-1$. The result is
+$\frac{1}{2^nn!}\int q^{(n)}w(1-x^2)^n\,dx$, which is $0$ for
+$\deg q<n$. For $q=P_n^{(\alpha,\beta)}$, $q^{(n)}$ is $n!$ times the
+leading coefficient $\Gamma(2n+\alpha+\beta+1)/(2^nn!\,\Gamma(n+\alpha+\beta+1))$,
+and $\int w(1-x)^n(1+x)^n\,dx=2^{2n+\alpha+\beta+1}B(n+\alpha+1,n+\beta+1)$
+is a mixed moment of the Jacobi measure. Multiplying out and using
+$\Gamma(2n+\alpha+\beta+2)=(2n+\alpha+\beta+1)\Gamma(2n+\alpha+\beta+1)$
+gives the norm. The case $n=0$, $\alpha+\beta+1=0$ is the removable one:
+there the formula is read as its limit $2^{\alpha+\beta+1}B(\alpha+1,\beta+1)$.
 
-**Argument.** Mathlib already has Bernoulli polynomials, $B_k'=kB_{k-1}$
-(`hasDerivAt_bernoulliFun`), the antiderivative, endpoint values,
-$\int_0^1 B_k$, and the periodization $\widetilde B_j(\{x\})$
-(`periodizedBernoulli`). The formula is integration by parts on each
-$[k,k+1]$ with $B_1(x)=x-1/2$, then summation. The jump of $B_1$ at integers
-is `bernoulliFun_eval_one`.
-
-**Library results.** `bernoulliFun`, `hasDerivAt_bernoulliFun`,
-`periodizedBernoulli`, `bernoulliFun_eval_one` in
-`Mathlib/NumberTheory/ZetaValues.lean`. The summed identity is
-`TauCeti.sum_Icc_eq_eulerMaclaurin_of_hasDerivAt`; odd Bernoulli numbers
-from `B₃` onward vanish.
+**Library results.** `Polynomial.jacobi_rodrigues` and
+`Polynomial.exists_continuousOn_iteratedDeriv_jacobiWeight` in
+`TauCeti/Analysis/SpecialFunctions/Jacobi/Rodrigues.lean`;
+`Polynomial.jacobiMeasure`,
+`Polynomial.integral_one_sub_pow_mul_one_add_pow_jacobiMeasure` and
+`Polynomial.integrable_eval_jacobiMeasure` in
+`TauCeti/Analysis/SpecialFunctions/Jacobi/Measure.lean`;
+`Polynomial.leadingCoeff_jacobi` in
+`TauCeti/RingTheory/Polynomial/Jacobi/Basic.lean`; the Laguerre model
+`Polynomial.integral_laguerre_mul_laguerre_laguerreMeasure` in
+`TauCeti/Analysis/SpecialFunctions/Laguerre/Orthogonality.lean`;
+`intervalIntegral.integral_mul_deriv_eq_deriv_mul` in Mathlib.

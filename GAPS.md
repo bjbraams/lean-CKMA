@@ -10,7 +10,7 @@ mathematical content in numbered entries ([synopsis index](SYNOPSIS.md)).
 declarations, source locations and hypotheses
 ([coverage index](STRUCTURE.md)).
 
-This catalogue selects **603 principal theorem statements and theorem
+This catalogue selects **608 principal theorem statements and theorem
 families** from the synopses for which Lean code would be a genuine addition
 to the combined Mathlib and TauCeti core. They are distributed unevenly
 across all fifty areas. The emphasis is on substantial missing mathematics:
@@ -21,9 +21,12 @@ books.
 
 The comparison uses Mathlib at `911003dd6dea5df215dff57f2717be762e11a6ca`
 and TauCeti at `5cdecf40e99d5a5ad0833afff31f5b007d68a149`, both dated
-18 October 2026. It searches the library sources beyond the coverage
-inventories and compares hypotheses and conclusions, rather than relying on
-theorem names or subject labels. Only completed proofs count as library
+18 October 2026. Sections 47–50 were revised on 2 December 2026 against
+Mathlib `31ce06eaadf4a200c0e1407c5f10953cf606b8f8` (19 November 2026) and
+TauCeti `0c703d54281890e99b303ac2f25914c965a19b0a` (2 December 2026).
+The comparison searches the library sources beyond the coverage inventories
+and compares hypotheses and conclusions, rather than relying on theorem names
+or subject labels. Only completed proofs count as library
 results; admissions, acquisition targets and roadmap text do not.
 
 Statements are selected principally for requiring substantial mathematical
@@ -108,7 +111,7 @@ They are distributed by area as follows:
 * 45–46, several complex variables and complex dynamics: 38 statements. One-variable
   prerequisites are present; the higher-dimensional holomorphic, pluripotential, and
   iteration theories are largely missing.
-* 47–51, approximation, special functions, asymptotics, and integrability: 70
+* 47–51, approximation, special functions, asymptotics, and integrability: 75
   statements. Concrete functions and bases are present; quantitative approximation,
   general recurrences, asymptotic methods, and integrable systems have extensive gaps.
 * 52–53, geometric analysis and global spectral theory: 67 statements.
@@ -5037,7 +5040,7 @@ Class $\mathcal B$ has bounded $S(f)$; class $\mathcal S$ has finite $S(f)$.
 
 ## 47. Approximation theory
 
-Mathlib proves the Weierstrass and Stone–Weierstrass density theorems (with Bernstein polynomials), Lagrange interpolation, and Chebyshev extremality: a polynomial of degree at most $n$ bounded by one on $[-1,1]$ has leading coefficient at most $2^{n-1}$, and its iterated derivatives at points $x\geq1$ are dominated by those of $T_n$. TauCeti adds $L^p$ approximation by mollifiers, the Chebyshev Hilbert basis of the weighted $L^2$ space with Parseval identities, Fejér means in the proof of Herglotz's theorem, and approximation numbers of compact operators (Eckart–Young, min–max). Missing are optimality criteria, Müntz and Korovkin theorems, quantitative direct and inverse estimates, interior polynomial inequalities, analytic and rational rates, interpolation stability, splines, and Kolmogorov widths, which neither library defines. The Sobolev ball on the torus (47.66) is nevertheless not selected: in a Hilbert target its widths equal approximation numbers, and these follow from TauCeti's theorem for decreasing diagonal operators and frequency counting. Neither library states this computation. Density without a rate is weaker than the Jackson and analyticity characterizations selected below.
+Mathlib proves the Weierstrass and Stone–Weierstrass density theorems (with Bernstein polynomials), Lagrange interpolation, the representer theorem for reproducing kernel Hilbert spaces, and Chebyshev extremality: a polynomial of degree at most $n$ bounded by one on $[-1,1]$ has leading coefficient at most $2^{n-1}$, and its iterated derivatives at points $x\geq1$ are dominated by those of $T_n$. TauCeti adds nearest points in finite-dimensional subspaces and the dual distance formula, the error of best uniform polynomial approximation with de la Vallée-Poussin's lower bound, the Hermite (hence Lagrange) interpolation error formula, the Chebyshev points with their node polynomial, $L^p$ moduli of smoothness of every order, Bernstein's and Nikol'skii's inequalities on the torus with unspecified constants, $L^p$ approximation by mollifiers, the Chebyshev Hilbert basis of the weighted $L^2$ space, Bochner's theorem, approximation numbers and the other s-numbers of operators (so that Kolmogorov widths of Hilbert ellipsoids are singular values), and the failure of universal approximation for polynomial activations. Missing are the necessity half of equioscillation and Haar-space theory, Müntz and Korovkin theorems, Jackson and inverse theorems, sharp polynomial inequalities in the interior of the interval, analytic and rational rates, Lebesgue constants, splines, kernel interpolation, widths of $\ell^p$ balls and function classes, nonlinear approximation, discrepancy, the sufficiency half of universal approximation, and tractability. The Sobolev ball on the torus (47.66) is nevertheless not selected: in a Hilbert target its Kolmogorov widths are approximation numbers, and these follow from TauCeti's theorem for decreasing diagonal operators and frequency counting. Neither library states this computation. Density without a rate is weaker than the Jackson and analyticity characterizations selected below.
 
 Sources: [mathematical synopsis](SYNOPSIS47.md); [combined coverage inventory](STRUCTURE47.md).
 
@@ -5054,6 +5057,11 @@ use real continuous functions on a compact interval unless specified otherwise.
   is the best uniform approximant to $f\notin\mathcal P_n$ exactly
   when $f-p$ takes alternating values $\pm\|f-p\|_\infty$ at
   $n+2$ increasing points. Haar spaces have the analogous $m+1$ point criterion.
+  TauCeti proves de la Vallée-Poussin's lower bound
+  (`TauCeti.inf'_abs_le_bestApproxError`), which gives the sufficiency of
+  alternation for polynomials; missing are the necessity half, the resulting
+  uniqueness of the best approximant, and the Haar-space criterion in both
+  directions.
 
 ### Density and positive approximation operators
 
@@ -5074,6 +5082,9 @@ $K_r(f,t^r)_p=\inf_g(\|f-g\|_p+t^r\|g^{(r)}\|_p)$.
 For algebraic approximation put $\varphi(x)=\sqrt{1-x^2}$;
 the **Ditzian–Totik modulus** uses centered differences with step
 $h\varphi(x)$ where all evaluation points remain in $[-1,1]$.
+TauCeti defines $\omega_r(f,t)_p$ on normed groups with a measure, including
+the torus (`MeasureTheory.Measure.modulusOfSmoothness`), with its elementary
+properties; the theorems below are not stated.
 
 * **47.20. Jackson's trigonometric theorem.**
   $E_n^{\mathrm{trig}}(f)_p\leq C_r\omega_r(f,1/n)_p$.
@@ -5085,7 +5096,12 @@ $h\varphi(x)$ where all evaluation points remain in $[-1,1]$.
 
 * **47.23. Bernstein derivative inequality.**
   $\|T^{(r)}\|_p\leq n^r\|T\|_p$ for $T\in\mathcal T_n$,
-  $1\leq p\leq\infty$.
+  $1\leq p\leq\infty$. TauCeti proves the inequality on the torus
+  $(\mathbb R/\mathbb Z)^d$ with an unspecified constant, of the form
+  $\|\partial^rT\|_q\leq C^{r+1}R^{r+d(1/p-1/q)}\|T\|_p$
+  (`TauCeti.UnitAddTorus.exists_eLpNorm_le_of_mFourierCoeff_eq_prod_smul`);
+  missing is the sharp constant $1$ (after normalizing the period to $2\pi$),
+  which is what the interior Bernstein inequality and Markov's inequality need.
 
 * **47.24. Markov inequality.** For $P\in\mathcal P_n$ on $[-1,1]$,
   $\|P'\|_\infty\leq n^2\|P\|_\infty$. The exponent and
@@ -5130,20 +5146,70 @@ a nondecreasing knot sequence $t_i$.
   nonsingular exactly when nodes and supports satisfy
   $t_i<x_i<t_{i+k}$, with the corresponding endpoint conventions.
 
-* **47.48. Spline Jackson estimates.** For quasiuniform meshes of
-  maximum spacing $h$, $f\in W^{s,p}$, and $1\leq s\leq k$,
-  some order-$k$ spline satisfies $\|f-s_h\|_p\leq Ch^s\|f^{(s)}\|_p$,
-  $1\leq p\leq\infty$, with fixed degree and mesh-ratio bound.
+* **47.48. Spline Jackson estimates.** For any knot sequence on $[a,b]$
+  with maximal spacing $h$, $1\leq j\leq k$, $1\leq p\leq\infty$, and
+  $f\in W^{j,p}$, some order-$k$ spline $S$ satisfies
+  $\|f-S\|_p\leq C_kh^j\|f^{(j)}\|_p$; no mesh-ratio bound is needed.
 
 * **47.51. Smoothing-spline representer theorem.** For $\lambda>0$,
   minimizing a positive weighted sum of squared nodal errors plus
   $\lambda\int|u^{(m)}|^2$ gives a natural spline of degree
   $2m-1$ with knots among the data sites. At least $m$ distinct
   sites ensure uniqueness by controlling the polynomial nullspace.
+  Mathlib's representer theorem for reproducing kernel Hilbert spaces
+  (`RKHS.mem_topologicalClosure_span_kerFun`) does not apply directly: the
+  penalty is only a seminorm on $H^m$, with the polynomials of degree less
+  than $m$ as null space, and the content of the theorem is the
+  identification of the minimizer as a natural spline.
+
+### Nonlinear approximation, widths, and dimension
+
+For bounded $A\subset X$, the **Gelfand width** is
+$d^m(A;X)=\inf_{\mathop{\mathrm{codim}}L\leq m}\sup_{f\in A\cap L}\|f\|$
+over closed subspaces $L$.
+
+* **47.65. Widths of finite-dimensional balls.** The Gelfand widths of the
+  $\ell^1$ ball satisfy $d^m(B_1^N;\ell_2^N)\asymp
+  \min\{1,((1+\log(N/m))/m)^{1/2}\}$ (Kashin; Garnaev–Gluskin), and by
+  duality the same holds for the Kolmogorov widths $d_m(B_2^N;\ell_\infty^N)$.
+  TauCeti defines the Gelfand and Kolmogorov numbers of operators, so that
+  $d^m(B_1^N;\ell_2^N)$ is the Gelfand number $c_m$ of the identity
+  $\ell_1^N\to\ell_2^N$, with their s-number calculus
+  (`ContinuousLinearMap.gelfandNumber`, `ContinuousLinearMap.kolmogorovNumber`);
+  the two-sided estimate is not stated. Its consequence for the Kolmogorov
+  widths of Sobolev classes (Kashin's orders for $p<q$, $q>2$) is part of the
+  same gap.
+
+### Discrepancy, ridge functions, and tractability
+
+For a finite set $\{x_1,\ldots,x_N\}\subset[0,1)^s$ the **star
+discrepancy** is $D_N^*=\sup_{t\in[0,1]^s}
+|N^{-1}\#\{i:x_i\in[0,t)\}-t_1\cdots t_s|$.
+
+* **47.74. Koksma–Hlawka inequality.** If $f$ has bounded variation
+  $V_{\rm HK}(f)$ in the sense of Hardy and Krause on $[0,1]^s$, then
+  $|N^{-1}\sum_{i=1}^Nf(x_i)-\int_{[0,1]^s}f|\leq V_{\rm HK}(f)D_N^*$.
+  For $s=1$ this is Koksma's inequality with ordinary variation.
+  A sequence is uniformly distributed exactly when $D_N^*\to0$.
+  Neither library defines the star discrepancy or the Hardy–Krause variation.
+
+* **47.76. Density of ridge functions.** For a set $\Omega$ of directions,
+  $\mathop{\mathrm{span}}\{g(a\cdot x):a\in\Omega,\ g\in C(\mathbb R)\}$
+  is dense in $C(\mathbb R^d)$, uniformly on compact sets, exactly when
+  no nonzero homogeneous polynomial vanishes on $\Omega$ (Vostrecov–Kreines,
+  Lin–Pinkus). For continuous $\sigma:\mathbb R\to\mathbb R$,
+  $\mathop{\mathrm{span}}\{\sigma(w\cdot x+b):w\in\mathbb R^d,\ b\in\mathbb R\}$
+  is dense in $C(\mathbb R^d)$ in that topology exactly when $\sigma$
+  is not a polynomial (Leshno–Lin–Pinkus–Schocken); this is the
+  universal approximation theorem for one-hidden-layer neural networks.
+  TauCeti proves that a polynomial activation is not universal
+  (`TauCeti.not_denseOnCompacts_shallowNetFunctions_of_polynomial`); missing are
+  density for every continuous nonpolynomial activation and the ridge-direction
+  criterion in both directions.
 
 ## 48. Orthogonal polynomials, moment problems, and spectral recurrences
 
-Mathlib has the Chebyshev, Hermite and shifted Legendre polynomials as algebraic families. TauCeti proves orthogonality and completeness of Hermite functions and of the weighted Chebyshev system, completeness of any orthogonal polynomial family of exact degrees for a measure with a finite exponential moment, moment determinacy under exponential integrability, determinacy of measures on a compact subset of $\mathbb R^n$ by their moments, uniqueness of measures on $[0,\infty)$ from Laplace transforms at the nonnegative integers, the Hausdorff–Bernstein–Widder theorem for completely monotone functions, Herglotz's theorem characterizing moment sequences of measures on the circle as positive-definite sequences on $\mathbb Z$, and a positive-semidefinite Hankel-matrix estimate. Neither library states the Christoffel–Darboux identity (48.8) or defines Jacobi operators. Both 48.8 and the bounded Jacobi correspondence (48.22) are nevertheless not selected: the identity is a telescoping sum of the assumed three-term recurrence, and a bounded Jacobi operator can be assembled from TauCeti's bounded diagonal operators and the unilateral shift on $\ell^2$. Missing are the general recurrence existence and Jacobi spectral theory, Gaussian quadrature, existence theorems for prescribed Hamburger, Stieltjes or Hausdorff moments, the Carleman criterion, and the unit-circle recurrence and asymptotics. Determinacy under exponential integrability does not supply the general Carleman criterion, and Bernstein's theorem for functions does not supply its sequence analogue.
+Mathlib has the Chebyshev, Hermite and shifted Legendre polynomials as algebraic families, Chebyshev orthogonality and the Chebyshev–Gauss rule, and the resolvent transform of a measure. TauCeti proves orthogonality and completeness for the Hermite, Chebyshev and Laguerre families (all \(\alpha>-1\)), defines the Jacobi polynomials with their measure, recurrence and Rodrigues formula, and treats an arbitrary monic three-term recurrence algebraically: its associated solution, Casoratian, J-fraction convergents, and the identity between the recurrence polynomials and the characteristic polynomials of finite Jacobi matrices. For moments it has Hankel matrices with the identity between Hankel and monic Gram determinants, positivity of Hankel forms as nonnegativity on squares, positive semidefinite Hankel matrices of represented sequences with their rank, determinacy under exponential integrability and for compact support in several variables, the method of moments, and the indeterminate lognormal family. On the analytic side it proves Stieltjes inversion of the resolvent transform with atoms, the Herglotz and Nevanlinna representations, the projection-valued spectral theorem for self-adjoint operators with the resolvent identity for spectral measures, and von Neumann's constancy of deficiency indices. The Christoffel–Darboux identity (48.8) and the bounded Jacobi correspondence (48.22) are not selected: the identity is a telescoping sum of the assumed three-term recurrence, and a bounded Jacobi operator can be assembled from bounded diagonal operators and the unilateral shift on $\ell^2$. Missing are the existence of the recurrence for a general measure and its converse, zeros and Gaussian quadrature for a general measure, Jacobi operators on $\ell^2$ and the operator side of determinacy, existence theorems for prescribed Hamburger, Stieltjes, Hausdorff or multivariate moments, the Carleman criterion, the Nevanlinna parametrization, Positivstellensätze, the unit-circle recurrence and Szegő theory, and potential-theoretic asymptotics.
 
 Sources: [mathematical synopsis](SYNOPSIS48.md); [combined coverage inventory](STRUCTURE48.md).
 
@@ -5161,6 +5227,10 @@ The recurrence is $xp_n=a_{n+1}p_{n+1}+b_np_n+a_np_{n-1}$, with $a_{n+1}>0$, $b_
   with positive off-diagonal coefficients has a positive orthogonality
   measure with infinite support and all finite moments. The recurrence
   and total mass fix the moments, but need not fix the measure.
+  TauCeti defines the monic recurrence polynomials of arbitrary
+  coefficients (`Polynomial.monicThreeTerm`) and identifies them with the
+  characteristic polynomials of finite Jacobi matrices
+  (`TauCeti.charpoly_jacobiMatrix`); missing is the orthogonality measure.
 
 * **48.6. Real and simple zeros.** The $n$ zeros of $p_n$ are
   simple and lie in the interior of the convex hull of $\mathop{\mathrm{supp}}\mu$.
@@ -5188,6 +5258,12 @@ $m(z)=\langle\delta_0,(J-z)^{-1}\delta_0\rangle$.
 * **48.29. Determinacy correspondence.** The Hamburger moment problem
   associated with the recurrence is determinate exactly when the
   minimal Jacobi operator is essentially self-adjoint.
+  TauCeti has the general ingredients: the predicate
+  `MeasureTheory.Measure.IsMomentDeterminate`, the spectral measure of a
+  self-adjoint partial linear map with
+  $-\langle\xi,R(z)\xi\rangle$ its resolvent transform, constancy of
+  deficiency indices on half-planes, and Stieltjes inversion; missing are
+  the Jacobi operator on $\ell^2(\mathbb N_0)$ and the correspondence.
 
 ### Moment existence, uniqueness, and positivity
 
@@ -5199,6 +5275,10 @@ localizing matrices represent $L(gp\bar q)$.
 * **48.32. Hamburger theorem.** A real sequence $(s_n)_{n\geq0}$
   is a moment sequence on $\mathbb R$ exactly when every Hankel
   matrix $[s_{j+k}]$ is positive semidefinite.
+  TauCeti proves necessity (`TauCeti.Represents.posSemidef_hankel`) and
+  the equivalence of Hankel positivity with $L(p^2)\ge0$
+  (`TauCeti.posSemidef_hankel_iff`); missing is the existence of a
+  representing measure.
 
 * **48.33. Stieltjes theorem.** It is a moment sequence on $[0,\infty)$
   exactly when both $[s_{j+k}]$ and $[s_{j+k+1}]$ are positive
@@ -5207,19 +5287,33 @@ localizing matrices represent $L(gp\bar q)$.
 * **48.34. Hausdorff theorem.** It is a moment sequence on $[0,1]$
   exactly when $(-1)^k\Delta^ks_n\geq0$ for all $n,k\geq0$.
   Uniqueness of the representing measure follows from TauCeti's compact
-  moment determinacy; missing is the existence of a representing
-  measure for a completely monotone sequence.
+  moment determinacy (`TauCeti.Measure.ext_of_forall_integral_pow_eq_of_support`);
+  missing is the existence of a representing measure for a completely
+  monotone sequence.
 
 * **48.36. Moment Carleman criteria.**
   $\sum_ns_{2n}^{-1/(2n)}=\infty$ gives Hamburger determinacy;
   $\sum_ns_n^{-1/(2n)}=\infty$ gives Stieltjes determinacy when
   a Stieltjes representing measure exists.
+  TauCeti proves determinacy under a finite exponential moment
+  (`IsMomentDeterminate.of_integrable_exp_mul_abs`), a strictly
+  stronger hypothesis.
 
 * **48.40. Nevanlinna parametrization.** In an indeterminate Hamburger
   problem, all Cauchy transforms are described by a fractional-linear
   transformation of a Pick-function parameter using four entire
   functions determined by the recurrence. Real constant parameters
   give the canonical self-adjoint-extension measures.
+
+* **48.41. Haviland's theorem.** A linear functional on real
+  multivariable polynomials has a representing measure on closed $K$
+  exactly when it is nonnegative on every polynomial nonnegative on $K$.
+
+* **48.44. Putinar Positivstellensatz.** If the quadratic module
+  $\{\sigma_0+\sum_j\sigma_jg_j\}$ is Archimedean, meaning it
+  contains $N-\sum x_i^2$ for some $N$, every strictly positive
+  polynomial on $K=\{g_1\ge0,\ldots,g_m\ge0\}$ belongs to that module.
+  A functional positive on the module has a representing measure on $K$.
 
 ### Orthogonal polynomials on the unit circle
 
@@ -5263,7 +5357,7 @@ the exterior Green function with pole at infinity.
 
 ## 49. Special functions, integral transforms, and classical formulae
 
-Mathlib covers the Gamma and Beta functions (Euler integral, reflection and Legendre duplication formulas, Bohr–Mollerup characterization, Gauss limit formula, digamma), the Riemann zeta and Mellin theory including Mellin inversion for transforms integrable on a vertical line, the Gauss and generalized (regularized) hypergeometric series with their radii of convergence, the Bessel function $J_\nu$ defined through ${}_0F_1$ with parity and analyticity, shifted Legendre polynomials with a Rodrigues formula, and Weierstrass elliptic and Jacobi theta material. TauCeti adds the contiguous relation and real-variable calculus of ${}_0F_1$, the modified Bessel function $I_\nu$ with its derivative and recurrence, Hermite functions and their orthonormality and completeness, error, incomplete Gamma and incomplete Beta functions, and Bernstein-type Laplace representations of completely monotone functions. Still missing are the Gauss multiplication formula for $m\geq3$, the hypergeometric differential equation, the second-kind and Hankel Bessel functions, the Bessel generating function and Hankel transform, Airy functions, orthogonality of the Jacobi and Laguerre families, spherical harmonics, the Jacobi elliptic functions, a pointwise Bromwich inversion theorem, and Mittag–Leffler functions.
+Mathlib covers the Gamma and Beta functions (Euler integral, reflection and Legendre duplication formulas, Bohr–Mollerup characterization, Gauss limit formula, digamma), Stirling’s formula at the integers, the Riemann and Hurwitz zeta functions, Mellin inversion for transforms integrable on a vertical line, the Gauss and regularized generalized hypergeometric series with their radii and derivative, the Bessel function $J_\nu$ through ${}_0F_1$ with its order recurrences, the arithmetic–geometric mean, the Weierstrass $\wp$-function with its differential equation, and Jacobi theta functions. TauCeti adds the multiplication formula for every $m$, the residues of $\Gamma$, the polygamma series and the Stirling series with Stieltjes’ sectorial bound, the complex incomplete Gamma functions, the Gauss equation, Euler integral, Gauss and Chu–Vandermonde sums and Barnes integral for ${}_2F_1$, Kummer’s equation, integral and transformation for ${}_1F_1$, the series and differential equation of $J_\nu$, Airy functions with their Wronskian, the Jacobi Rodrigues formula and Laguerre orthogonality, Hermite functions, harmonic polynomials as the eigenspaces of the sphere Laplacian, Legendre’s complete integrals with Legendre’s relation and Gauss’s AGM theorem, real Jacobi elliptic functions, the $\wp$ addition theorem, Euler’s q-exponential identities and the Jacobi triple product, Laplace transforms with Dini-point inversion, Mellin convolution, and the Bernstein, Stieltjes and complete Bernstein representations. Still missing are the connection formula at $z=1$, Tricomi’s $U$, the second-kind Bessel functions with their generating function, Hankel transform and oscillatory asymptotics, the Airy integral, Jacobi orthogonality, the spherical addition theorem, the Jacobi elliptic functions on $\mathbb C$, the Liouville theorems for elliptic functions, Bromwich inversion at jumps, and Mittag–Leffler functions.
 
 Sources: [mathematical synopsis](SYNOPSIS49.md); [combined coverage inventory](STRUCTURE49.md).
 
@@ -5274,16 +5368,6 @@ Identities initially valid in the stated convergence regions continue
 meromorphically in their parameters where defined. Noninteger powers use
 consistent branches, ordinarily the principal branch on the cut plane.
 
-### Gamma, beta, and zeta functions
-
-* **49.6. Gamma multiplication beyond duplication.** For integers
-  $m\geq3$, prove
-  $\prod_{j=0}^{m-1}\Gamma(z+j/m)
-  =(2\pi)^{(m-1)/2}m^{1/2-mz}\Gamma(mz)$
-  away from poles, with the corresponding meromorphic identity.
-  The case $m=1$ is immediate and $m=2$ is Mathlib's duplication formula;
-  neither is part of the selected gap.
-
 ### Hypergeometric and confluent hypergeometric functions
 
 Define
@@ -5292,10 +5376,24 @@ z^n/((b_1)_n\cdots(b_q)_nn!)$.
 Write $F(a,b;c;z)={}_2F_1(a,b;c;z)$ and
 $M(a,b,z)={}_1F_1(a;b;z)$.
 
-* **49.13. Gauss equation.** $F(a,b;c;z)$ is the solution normalized
-  by $F(0)=1$ of
-  $z(1-z)y''+[c-(a+b+1)z]y'-aby=0$.
-  Its singular points are regular singular at $0,1,\infty$.
+* **49.18. Connection at one.** If $c-a-b\notin\mathbb Z$, then on the
+  cut plane $\mathbb C\setminus((-\infty,0]\cup[1,\infty))$
+  $$
+  F(a,b;c;z)=
+  \frac{\Gamma(c)\Gamma(c-a-b)}{\Gamma(c-a)\Gamma(c-b)}
+  F(a,b;a+b-c+1;1-z)
+  +\frac{\Gamma(c)\Gamma(a+b-c)}{\Gamma(a)\Gamma(b)}
+  (1-z)^{c-a-b}F(c-a,c-b;c-a-b+1;1-z),
+  $$
+  with $F$ on the left the analytic continuation from the unit disc.
+  The logarithmic limiting formulas at integral $c-a-b$ are not part of
+  the selected gap.
+
+* **49.23. Tricomi solution.** For $\Re a>0$, $\Re z>0$,
+  $U(a,b,z)=\Gamma(a)^{-1}\int_0^\infty
+  e^{-zt}t^{a-1}(1+t)^{b-a-1}dt$.
+  It solves $zy''+(b-z)y'-ay=0$ and satisfies $U(a,b,x)\sim x^{-a}$ for
+  $x\to+\infty$.
 
 ### Bessel, Airy, and Gaussian functions
 
@@ -5314,6 +5412,11 @@ $J_\nu$ is the Bessel function of the first kind, defined by $\sum_{k\geq0}(-1)^
   $\mathcal H_\nu f(s)=\int_0^\infty f(r)J_\nu(rs)r\,dr$
   extends to a unitary involution on $L^2((0,\infty),r\,dr)$.
 
+* **49.34. Oscillatory Bessel asymptotics.** For fixed real $\nu$ and
+  $x\to+\infty$, $J_\nu(x)=\sqrt{2/(\pi x)}
+  [\cos(x-\pi\nu/2-\pi/4)+O(x^{-1})]$ and
+  $Y_\nu(x)=\sqrt{2/(\pi x)}[\sin(x-\pi\nu/2-\pi/4)+O(x^{-1})]$.
+
 * **49.36. Airy representation.** The Airy equation is $y''=zy$.
   For real $x$, $\mathop{\mathrm{Ai}}(x)=\pi^{-1}\int_0^\infty
   \cos(t^3/3+xt)dt$, as an oscillatory integral.
@@ -5323,48 +5426,59 @@ $J_\nu$ is the Bessel function of the first kind, defined by $\sum_{k\geq0}(-1)^
 The Jacobi normalization is $P_n^{(\alpha,\beta)}(x)=(\alpha+1)_n\,{}_2F_1(-n,n+\alpha+\beta+1;\alpha+1;(1-x)/2)/n!$. The symbol $P_\ell$ denotes the Legendre polynomial $P_\ell^{(0,0)}$.
 
 * **49.40. Jacobi orthogonality.** For $\alpha,\beta>-1$, these
-  polynomials are orthogonal for $(1-x)^\alpha(1+x)^\beta dx$,
-  with squared norm
+  polynomials are orthogonal for $(1-x)^\alpha(1+x)^\beta dx$ on
+  $(-1,1)$, with squared norm
   $\frac{2^{\alpha+\beta+1}\Gamma(n+\alpha+1)\Gamma(n+\beta+1)}
   {(2n+\alpha+\beta+1)n!\Gamma(n+\alpha+\beta+1)}$,
   interpreted continuously at removable parameter cases.
-
-* **49.42. Laguerre system.**
-  $L_n^{(\alpha)}(x)=(\alpha+1)_nM(-n,\alpha+1,x)/n!$,
-  $\sum_{n\geq0}L_n^{(\alpha)}(x)t^n
-  =(1-t)^{-\alpha-1}e^{-xt/(1-t)}$, $|t|<1$.
-  For $\alpha>-1$, its squared norm for $x^\alpha e^{-x}dx$
-  is $\Gamma(n+\alpha+1)/n!$.
+  The Chebyshev case $\alpha=\beta=-\frac12$ is in Mathlib and is not
+  part of the selected gap.
 
 * **49.45. Spherical addition theorem.** For area-orthonormal spherical
   harmonics on $S^2$,
   $\sum_{m=-\ell}^{\ell}Y_{\ell m}(\xi)\overline{Y_{\ell m}(\eta)}
   =(2\ell+1)P_\ell(\xi\cdot\eta)/(4\pi)$.
+  TauCeti has the diagonal $\xi=\eta$ (in every dimension); the
+  off-diagonal identity is the gap.
 
 ### Elliptic integrals, elliptic functions, and theta functions
 
-Throughout, $0<k<1$ is the elliptic modulus.
+Throughout, $0<k<1$ is the elliptic modulus, $K=K(k)$ and $K'=K(\sqrt{1-k^2})$.
 
-* **49.50. Jacobi elliptic identities.** The inverse elliptic integral
-  defines $\mathop{\mathrm{sn}}$, with
+* **49.50. Jacobi elliptic functions on $\mathbb C$.** The functions
+  $\mathop{\mathrm{sn}},\mathop{\mathrm{cn}},\mathop{\mathrm{dn}}$,
+  defined for real argument by inverting the elliptic integral, extend
+  to meromorphic functions on $\mathbb C$ satisfying
   $\mathop{\mathrm{sn}}^2+\mathop{\mathrm{cn}}^2=1$,
-  $\mathop{\mathrm{dn}}^2+k^2\mathop{\mathrm{sn}}^2=1$ and derivatives
+  $\mathop{\mathrm{dn}}^2+k^2\mathop{\mathrm{sn}}^2=1$ and
   $\mathop{\mathrm{sn}}'=\mathop{\mathrm{cn}}\mathop{\mathrm{dn}}$,
   $\mathop{\mathrm{cn}}'=-\mathop{\mathrm{sn}}\mathop{\mathrm{dn}}$,
-  $\mathop{\mathrm{dn}}'=-k^2\mathop{\mathrm{sn}}\mathop{\mathrm{cn}}$.
+  $\mathop{\mathrm{dn}}'=-k^2\mathop{\mathrm{sn}}\mathop{\mathrm{cn}}$
+  off their poles; $\mathop{\mathrm{sn}}$ has the periods $4K$ and
+  $2iK'$. The identities for real argument are in TauCeti and are not
+  part of the selected gap.
+
+* **49.52. Liouville theorems.** For a lattice $\Lambda\subset\mathbb C$,
+  a holomorphic $\Lambda$-periodic function is constant. For a
+  nonconstant meromorphic $\Lambda$-periodic function on a period
+  parallelogram, the residues sum to zero, the numbers of zeros and of
+  poles agree with multiplicity (and are at least two), and the sum of
+  zeros minus the sum of poles lies in $\Lambda$. The
+  $\Lambda$-periodic meromorphic functions form the field
+  $\mathbb C(\wp,\wp')$.
 
 ### Laplace, Mellin, and positivity representations
 
 The Laplace transform is $\mathcal Lf(s)=\int_0^\infty e^{-st}f(t)\,dt$ in its half-plane of absolute convergence.
 
-* **49.66. Bromwich inversion.** Mathlib's Mellin inversion theorem
-  gives, after the substitution $x=e^{-t}$, the inversion formula at
-  points of continuity when $\mathcal Lf$ is absolutely integrable on
-  the vertical line. Missing is the principal-value form: for a locally
-  piecewise $C^1$ function of exponential order,
-  $\frac12(f(t+)+f(t-))=(2\pi i)^{-1}
-  \lim_{T\to\infty}\int_{c-iT}^{c+iT}e^{st}\mathcal Lf(s)ds$
-  at $t>0$, with $c$ in the absolute-convergence half-plane.
+* **49.66. Bromwich inversion at jumps.** TauCeti proves the
+  principal-value inversion
+  $\lim_{T\to\infty}(2\pi i)^{-1}\int_{c-iT}^{c+iT}e^{st}\mathcal Lf(s)ds=f(t)$
+  at points where $f$ satisfies Dini’s condition. Missing is the form at
+  jump discontinuities: for $f$ locally piecewise $C^1$ on $[0,\infty)$
+  and of exponential order, the same limit equals
+  $\frac12(f(t+)+f(t-))$ at every $t>0$, with $c$ in the
+  absolute-convergence half-plane.
 
 ### Fractional integrals and Mittag–Leffler functions
 
@@ -5374,7 +5488,7 @@ The Laplace transform is $\mathcal Lf(s)=\int_0^\infty e^{-st}f(t)\,dt$ in its h
 
 ## 50. Asymptotic analysis, resurgence, and perturbation
 
-Mathlib has the Landau notation, asymptotic equivalence and superpolynomial decay, Stirling's formula, Abel's limit theorem, Abel and Poisson summation, Bernoulli polynomials and their periodizations with Fourier expansions, and Mellin inversion. TauCeti adds the Wiener–Ikehara Tauberian theorem, the Morse lemma (local normal form at a nondegenerate critical point), exponential dichotomies and Lyapunov–Perron stable and unstable manifolds for hyperbolic equilibria, bounded semigroup perturbation and Fredholm perturbation. Neither library contains asymptotic expansions in the sense below or any of the following: Borel–Ritt realization, Watson's lemma, Laplace and stationary-phase asymptotics, uniform Airy-type expansions, the Euler–Maclaurin formula with remainder, Karamata's Tauberian theorem, formal structure at irregular singular points, WKB and turning-point theory, Borel–Laplace summation and the Ramis–Sibuya theorem, and the Tikhonov and Fenichel theorems of singular perturbation.
+Mathlib has the Landau notation, asymptotic equivalence and superpolynomial decay, Stirling's formula, Abel's limit theorem, Abel and Poisson summation, Bernoulli polynomials and their periodizations with Fourier expansions, Mellin inversion, and the Wiener–Ikehara Tauberian theorem. TauCeti adds asymptotic scales and expansions with uniqueness, the algebra, composition and inversion of asymptotic power series, Ritt's theorem and the Borel–Ritt theorem in sectors of opening at most $2\pi$, Borel's smooth realization, Watson's lemma on the real line and in sectors, the Gaussian limit of Laplace's method, nonstationary phase, the leading stationary-phase term for phases that are real parts of holomorphic functions, Bleistein's uniform expansion, the Chester–Friedman–Ursell cubic normal form, Darboux's method, the Euler–Maclaurin formula with remainder, Mellin line shifts, convolution and continued transforms, Karamata's argument for a logarithmic Tauberian theorem, second-order Frobenius theory, formal solutions at a rank-one irregular singularity, Olver's Volterra and Liouville–Green theorems with error bounds and the large-parameter expansion without turning points, the Morse lemma, smooth and holomorphic parameter dependence of solutions, and analytic simple eigenvalues of Hermitian matrix families. Neither library contains the following: Laplace's method and stationary phase in their stated real forms with higher terms, the method of steepest descent, uniform Airy-type expansions, the transfer theorem for algebraic singularities, Karamata's Tauberian theorem with regular variation, the Levelt–Turrittin formal structure and actual sectorial solutions at irregular singular points, turning-point theory, Gevrey series, Borel–Laplace summation and the Ramis–Sibuya theorem, and the Tikhonov and Fenichel theorems of singular perturbation.
 
 Sources: [mathematical synopsis](SYNOPSIS50.md); [combined coverage inventory](STRUCTURE50.md).
 
@@ -5386,51 +5500,53 @@ $f-\sum_{n<N}a_nz^n=O(z^N)$ when all orders are available.
 Sectorial estimates are uniform on closed proper subsectors; estimates
 with an additional parameter explicitly require uniform hypotheses.
 
-### Expansions, realization, and nonuniqueness
-
-* **50.6. Borel–Ritt theorem.** Every formal power series is the
-  asymptotic expansion of a holomorphic function on any sector of
-  opening strictly less than $2\pi$.
-
 ### Laplace, oscillatory, and uniform integral methods
 
 The large parameter $\lambda$ tends to $+\infty$. Amplitudes are
 smooth and integrable as required; cutoff versions separate a critical
 point from all other contributions.
 
-* **50.9. Watson's lemma.** If $a(t)\sim\sum_{n\geq0}a_nt^{n+\alpha-1}$
-  at $0+$, $\Re\alpha>0$, and the tail has an exponential bound,
-  then $\int_0^\infty e^{-\lambda t}a(t)dt
-  \sim\sum a_n\Gamma(n+\alpha)\lambda^{-n-\alpha}$.
-  A finite local remainder gives the corresponding integral remainder.
-
 * **50.11. Interior Laplace minimum.** A nondegenerate interior minimum
   $t_0$ contributes
   $e^{-\lambda\phi(t_0)}A(t_0)\sqrt{2\pi/(\lambda\phi''(t_0))}$.
   Taylor expansion after a Morse change of variable gives all higher terms.
+  TauCeti has the normalized Gaussian limit of the leading term
+  (`TauCeti.laplaceMethod_multivariate`) and the Morse lemma; the
+  statement in terms of $\phi$ and $A$ and the higher terms are open.
 
 * **50.14. Stationary phase.** A nondegenerate critical point with
   real Hessian $H$ contributes
   $e^{i\lambda\phi(x_0)+i\pi\mathop{\mathrm{sgn}}H/4}
   (2\pi/\lambda)^{m/2}A(x_0)/\sqrt{|\det H|}$,
   with subsequent powers of $\lambda^{-1}$ and controlled remainder.
+  TauCeti proves the leading term only for phases that are real parts
+  of holomorphic functions (signature $0$,
+  `TauCeti.stationaryPhase_leadingTerm`); general signature and the
+  higher terms are open.
+
+* **50.16. Steepest descent.** An analytic contour may be deformed
+  through accessible saddles when no singularity is crossed and the
+  closing contributions vanish. A simple saddle gives its Gaussian
+  expansion; the contour orientation determines the square-root phase.
 
 * **50.18. Coalescing saddles.** Two analytic simple saddles coalescing
   to a cubic critical point admit a cubic normal form and a uniform
   expansion in Airy functions and their derivatives. The transition
   scale is $\lambda^{-2/3}$ in the unfolding parameter.
+  The cubic normal form is `TauCeti.exists_cubic_normal_form`; the
+  uniform Airy expansion is open.
+
+* **50.21. Algebraic singularity transfer.** If $f$ is analytic in
+  a dented disk about its unique dominant singularity $\rho$ and
+  $f(z)\sim C(1-z/\rho)^{-\alpha}$ there, with
+  $\alpha\notin\{0,-1,-2,\ldots\}$ and a compatible smaller
+  remainder, then $[z^n]f\sim C\rho^{-n}n^{\alpha-1}/\Gamma(\alpha)$.
+  TauCeti's Darboux method compares coefficients of functions holomorphic
+  on an annulus; the Hankel-contour estimate on the dented domain is open.
 
 ### Summation, Mellin transforms, and regular variation
 
-$B_j$ are Bernoulli numbers and $\widetilde B_j(x)=B_j(\{x\})$ are periodic Bernoulli polynomials. A positive function $L$ is **slowly varying** if $L(tx)/L(x)\to1$ as $x\to\infty$ for each $t>0$. In 50.29, $U$ is the cumulative function of a locally finite positive measure on $[0,\infty)$.
-
-* **50.23. Euler–Maclaurin formula.** For integers $m\leq n$ and smooth $f$,
-  $$
-  \sum_{k=m}^nf(k)=\int_m^nf(x)dx+\frac{f(m)+f(n)}2
-  +\sum_{r=1}^p\frac{B_{2r}}{(2r)!}
-  [f^{(2r-1)}(n)-f^{(2r-1)}(m)]+R_p.
-  $$
-  Here $R_p=-(2p)!^{-1}\int_m^n\widetilde B_{2p}(x)f^{(2p)}(x)dx$.
+A positive function $L$ is **slowly varying** if $L(tx)/L(x)\to1$ as $x\to\infty$ for each $t>0$. In 50.29, $U$ is the cumulative function of a locally finite positive measure on $[0,\infty)$.
 
 * **50.29. Karamata Tauberian theorem.** For a nondecreasing $U$
   with finite Laplace–Stieltjes transform at every positive argument,
@@ -5438,6 +5554,10 @@ $B_j$ are Bernoulli numbers and $\widetilde B_j(x)=B_j(\{x\})$ are periodic Bern
   exactly when $U(x)\sim x^\rho L(x)/\Gamma(1+\rho)$,
   where $\rho\geq0$ and $L$ is slowly varying. Positivity supplies
   the Tauberian hypothesis.
+  TauCeti proves the case $\rho=1$ with constant $L$ for level sums of a
+  nonincreasing sequence
+  (`TauCeti.tendsto_sub_one_mul_tsum_rpow_iff_tendsto_sum_div_log`);
+  the general index and slowly varying factor are open.
 
 ### Differential equations, irregular singularities, and WKB
 
@@ -5446,12 +5566,16 @@ $B_j$ are Bernoulli numbers and $\widetilde B_j(x)=B_j(\{x\})$ are periodic Bern
   decomposed into factors $\widehat H(t)e^{Q(t^{-1})}t^L$,
   blockwise, with polynomial exponential parts, constant exponent
   matrices, and invertible formal power-series factors.
+  TauCeti has the formal solutions of a second-order equation at a
+  rank-one irregular singularity with distinct characteristic roots
+  (`TauCeti.rankOneCoeff`); systems, ramification and higher rank are open.
 
-* **50.35. Liouville–Green approximation.** On a compact real interval
-  where $Q\in C^2$ is positive and bounded away from zero,
-  $\varepsilon^2y''=Qy$ has independent solutions
-  $Q^{-1/4}\exp[\pm\varepsilon^{-1}\int\sqrt Q]\,(1+O(\varepsilon))$
-  uniformly as $\varepsilon\downarrow0$.
+* **50.32. Sectorial realization.** For
+  $z^{r+1}Y'=A(z)Y$, $r\geq1$, analytic $A$ with distinct
+  eigenvalues at zero, on every sector of opening at most $\pi/r$
+  and small radius there is an actual fundamental solution
+  asymptotic to a given formal one. On sectors of opening greater
+  than $\pi/r$ such a solution is unique when it exists.
 
 * **50.37. Simple turning points.** If analytic $Q$ has a simple
   zero at $a$, the change

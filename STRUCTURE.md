@@ -47,6 +47,14 @@ axiom-dependency check was run for this revision. The earlier inventories were
 audited against Mathlib `f039e1b8a616d45782a5c7fc5e7909249c36b8ea` and TauCeti
 `6ebb29f84b4d6e2019233da0718776a6e32e1526`.
 
+[STRUCTURE47.md](STRUCTURE47.md)–[STRUCTURE50.md](STRUCTURE50.md) were
+rechecked on **2026-12-02** against Mathlib commit
+[`31ce06eaadf4a200c0e1407c5f10953cf606b8f8`](https://github.com/leanprover-community/mathlib4/tree/31ce06eaadf4a200c0e1407c5f10953cf606b8f8)
+of 2026-11-19 (the revision pinned by TauCeti) and TauCeti commit
+[`0c703d54281890e99b303ac2f25914c965a19b0a`](https://github.com/TauCetiProject/TauCeti/tree/0c703d54281890e99b303ac2f25914c965a19b0a)
+of 2026-12-02. Their own Source baseline paragraphs record this, and their
+paths and declarations refer to these revisions.
+
 Mathlib paths such as `Analysis/ODE/PicardLindelof.lean` are relative to
 [`Mathlib/` at the recorded revision](https://github.com/leanprover-community/mathlib4/tree/911003dd6dea5df215dff57f2717be762e11a6ca/Mathlib).
 `Mathlib/Probability/...` includes that prefix explicitly. `Archive/` and
