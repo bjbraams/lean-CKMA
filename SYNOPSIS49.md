@@ -472,15 +472,16 @@ with products over the listed numerator and denominator parameters.
 * **69. Mellin Plancherel.** On $L^2(dx/x)$,
   $\int|f(x)|^2dx/x=(2\pi)^{-1}\int|\mathcal Mf(it)|^2dt$,
   by the $L^2$ extension of the transform. Mellin convolution becomes multiplication.
-* **70. Barnes integrals.** For $|\arg(-z)|<\pi$ and $a,b$ not
+* **70. Barnes integrals.** For $|\arg(-z)|<\pi$ and $a,b,c$ not
   nonpositive integers,
   $$
   \frac{\Gamma(a)\Gamma(b)}{\Gamma(c)}F(a,b;c;z)=\frac1{2\pi i}
   \int_{-i\infty}^{i\infty}\frac{\Gamma(a+s)\Gamma(b+s)\Gamma(-s)}
   {\Gamma(c+s)}(-z)^sds,
   $$
-  the contour separating the poles of $\Gamma(a+s)\Gamma(b+s)$
-  from those of $\Gamma(-s)$; this continues $F$ to
+  where the upward contour has vertical tails, with the poles of
+  $\Gamma(a+s)\Gamma(b+s)$ to its left and the poles of $\Gamma(-s)$
+  to its right. This continues $F$ to
   $\mathbb C\setminus[1,\infty)$. The case $b=c$ is the Mellin pair
   $\int_0^\infty x^{s-1}(1+x)^{-a}dx=\Gamma(s)\Gamma(a-s)/\Gamma(a)$,
   $0<\Re s<\Re a$.
